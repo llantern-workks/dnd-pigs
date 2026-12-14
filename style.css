@@ -393,4 +393,65 @@ details.race-block > summary { grid-template-columns: 1fr 14px; }
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body > *:not(#printSheet) { display: none !important; }
   #printSheet { display: block !important; }
+/* Setup & race blocks (header-only details, no checkbox) */
+details.setup-block > summary,
+details.race-block > summary { grid-template-columns: 1fr 10px; }
+
+/* Class selection */
+.class-preview {
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+  border: 1px solid var(--accent); border-radius: 16px;
+  padding: 20px 18px 16px; text-align: center; margin-bottom: 10px;
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 6px 22px rgba(0,0,0,0.28);
+  animation: fadeIn 0.25s ease;
 }
+.class-preview-icon { font-size: 54px; line-height: 1; margin-bottom: 6px; }
+.class-preview-name {
+  font-family: var(--font-display); font-size: 24px; font-weight: 700;
+  color: var(--text); letter-spacing: -0.3px; margin-bottom: 10px;
+}
+.class-preview-stats { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.class-preview-stats span {
+  background: var(--surface-3); border: 1px solid var(--border);
+  padding: 5px 12px; border-radius: 8px; font-size: 13px;
+  font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums;
+}
+.class-preview-stats span:nth-child(1) { color: var(--hp); }
+.class-preview-stats span:nth-child(2) { color: var(--ac); }
+.class-preview-stats span:nth-child(3) { color: var(--accent); }
+.class-preview-saves {
+  margin-top: 10px; font-size: 12px; color: var(--text-muted); font-weight: 600;
+}
+.class-preview-actions {
+  display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 10px;
+}
+.confirm-btn {
+  background: var(--surface); border: 1px solid var(--border-strong);
+  color: var(--text); padding: 15px 16px; border-radius: 12px;
+  font-family: inherit; font-size: 15px; font-weight: 700;
+  cursor: pointer; transition: all 0.15s; letter-spacing: -0.1px;
+}
+.confirm-btn:active { transform: scale(0.97); background: var(--surface-2); }
+.confirm-btn.primary {
+  background: var(--accent); border-color: var(--accent); color: #17130e;
+  font-size: 16px; box-shadow: 0 4px 16px var(--accent-glow);
+}
+.confirm-btn.primary:active { background: var(--accent-bright); }
+
+.class-badge {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 16px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; margin-bottom: 10px; font-size: 14px;
+}
+.class-badge b { color: var(--accent); font-weight: 700; }
+.change-class-btn {
+  background: none; border: 1px solid var(--border-strong);
+  color: var(--text-muted); padding: 7px 12px; border-radius: 8px;
+  font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: all 0.15s;
+}
+.change-class-btn:active {
+  background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
+}
+
+.details-body > .field-label:first-child { margin-top: 0; }
