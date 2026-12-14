@@ -294,7 +294,6 @@ function confirmClass() {
   saveCharState();
   renderAll();
   toast('✅ Класс подтверждён');
-  // ← НОВОЕ: авто-открытие выбора заклинаний для кастеров
   if (typeof CASTER_CLASSES !== 'undefined' && CASTER_CLASSES.includes(currentClass)) {
     setTimeout(openSpellPicker, 150);
   }
@@ -387,7 +386,7 @@ function buildSheetState(char, classKey) {
     hp: char.hp, maxHp: char.hp, tempHp: 0,
     slots: initSlots(classKey),
     resources: initResources(classKey, char),
-    spells: { cantrips: [], level1: [] },  // ← НОВОЕ
+    spells: { cantrips: [], level1: [] },
     inventory: char.cls.equipment.split(',').map(s => ({ name: s.trim(), qty: 1 })),
     wallet: { gold: 50, silver: 0, copper: 0 },
     panels: {}
@@ -717,21 +716,21 @@ function renderCharacter() {
       </div>`;
     } else {
       knownCantrips.forEach(sp => {
-        html += `<div class="cs-attack-row">
+        html += `<div class="cs-attack-row spell-row" onclick="openSpellDetail('${sp.id}')">
           <div class="atk-main">
-            <div class="atk-name">${sp.name} <span style="font-size:10px;color:var(--text-dim);">· заговор</span></div>
+            <div class="atk-name">${sp.name} <span class="spell-tag">· заговор</span></div>
             <div class="atk-meta">${sp.school} · ${sp.range}${sp.dmg ? ` · ${sp.dmg} ${sp.dmgType || ''}` : ''}</div>
           </div>
-          <div class="atk-actions">${spellActionBtn(sp, false)}</div>
+          <div class="spell-arrow">›</div>
         </div>`;
       });
       knownLevel1.forEach(sp => {
-        html += `<div class="cs-attack-row">
+        html += `<div class="cs-attack-row spell-row" onclick="openSpellDetail('${sp.id}')">
           <div class="atk-main">
-            <div class="atk-name">🔥 ${sp.name} <span style="font-size:10px;color:var(--accent);">· 1 круг</span></div>
+            <div class="atk-name">🔥 ${sp.name} <span class="spell-tag">· 1 круг</span></div>
             <div class="atk-meta">${sp.school} · ${sp.range}${sp.dmg ? ` · ${sp.dmg} ${sp.dmgType || ''}` : ''}</div>
           </div>
-          <div class="atk-actions">${spellActionBtn(sp, true)}</div>
+          <div class="spell-arrow">›</div>
         </div>`;
       });
     }
@@ -823,27 +822,90 @@ function renderCharacter() {
   sheet.innerHTML = html;
 }
 
-// ===== SPELL SYSTEM =====
-function spellActionBtn(sp, usesSlot) {
-  const fire = usesSlot ? '🔥' : '';
-  if (sp.type === 'attack' && sp.dmg) {
-    return `<button class="atk-btn" onclick="castAndRoll('${sp.id}')">🎲${fire}</button>`;
+// ===== SPELL DETAIL MODAL =====
+function openSpellDetail(spellId) {
+  const sp = SPELLS[spellId];
+  if (!sp || !currentChar || !currentSheetState) return;
+  const modal = document.getElementById('modalBackdrop');
+  if (!modal) return;
+
+  const castStat = CAST_STAT[currentClass];
+  const spellMod = currentChar.scores[castStat].mod;
+  const saveDC = 8 + currentChar.profBonus + spellMod;
+  const atkBonus = currentChar.profBonus + spellMod;
+
+  const isLvl1 = sp.level === 1;
+  const slot = isLvl1 ? currentSheetState.slots.find(s => s.level === 1) : null;
+  const hasSlot = !isLvl1 || (slot && slot.used < slot.total);
+
+  const typeLabels = {
+    attack: '⚔ Атака заклинанием',
+    save: '🌀 Спасбросок',
+    auto: '✨ Авто-попадание',
+    heal: '💚 Лечение',
+    utility: '✦ Утилита'
+  };
+  const levelLabel = sp.level === 0 ? 'Заговор · ' + sp.school : '1-й круг · ' + sp.school;
+
+  let html = `<div class="spell-detail">`;
+  html += `<div class="sd-icon">${isLvl1 ? '🔥' : '✨'}</div>`;
+  html += `<div class="sd-name">${sp.name}</div>`;
+  html += `<div class="sd-sub">${levelLabel}</div>`;
+  html += `<div class="sd-type-badge">${typeLabels[sp.type] || '✦'}</div>`;
+
+  html += `<div class="sd-grid">`;
+  html += `<div class="sd-cell"><div class="sd-cell-label">Время</div><div class="sd-cell-val">${sp.time}</div></div>`;
+  html += `<div class="sd-cell"><div class="sd-cell-label">Дистанция</div><div class="sd-cell-val">${sp.range}</div></div>`;
+  html += `<div class="sd-cell"><div class="sd-cell-label">Компоненты</div><div class="sd-cell-val">${sp.comp || '—'}</div></div>`;
+  html += `<div class="sd-cell"><div class="sd-cell-label">Длительность</div><div class="sd-cell-val">${sp.duration}</div></div>`;
+  html += `</div>`;
+
+  html += `<div class="sd-desc">${sp.desc}</div>`;
+
+  if (sp.type === 'attack') {
+    html += `<div class="sd-math"><b>Атака:</b> 🎲 d20 ${fmtMod(atkBonus)}${sp.dmg ? ` · <b>Урон:</b> 💥 ${sp.dmg} ${sp.dmgType || ''}` : ''}</div>`;
+  } else if (sp.type === 'save') {
+    html += `<div class="sd-math"><b>Спас. DC:</b> ${saveDC}${sp.save ? ` (${ABIL_SHORT[sp.save]})` : ''}${sp.dmg ? ` · <b>Урон:</b> 💥 ${sp.dmg} ${sp.dmgType || ''}` : ''}</div>`;
+  } else if (sp.type === 'auto') {
+    html += `<div class="sd-math"><b>Урон:</b> 💥 ${sp.dmg} ${sp.dmgType || ''} <span style="color:var(--green)">(без броска атаки)</span></div>`;
+  } else if (sp.type === 'heal') {
+    const healExpr = sp.heal + (spellMod >= 0 ? '+' + spellMod : String(spellMod));
+    html += `<div class="sd-math"><b>Лечение:</b> 💚 ${healExpr} HP</div>`;
   }
-  if (sp.type === 'save' && sp.dmg) {
-    return `<button class="atk-btn dmg" onclick="castAndRoll('${sp.id}')">💥${fire}</button>`;
+
+  if (isLvl1) {
+    if (hasSlot) {
+      html += `<div class="sd-slot-info ok">🔥 Тратит 1 ячейку · осталось ${slot.total - slot.used}/${slot.total}</div>`;
+    } else {
+      html += `<div class="sd-slot-info bad">❌ Нет свободных ячеек 1 круга</div>`;
+    }
+  } else {
+    html += `<div class="sd-slot-info free">✨ Заговор · ячейка не тратится</div>`;
   }
-  if (sp.type === 'save') {
-    return `<button class="atk-btn" onclick="castAndRoll('${sp.id}')">Спас${fire}</button>`;
+
+  html += `<div class="sd-actions">`;
+  if (hasSlot) {
+    html += `<button class="sd-cast-btn" onclick="castFromDetail('${sp.id}')">${isLvl1 ? '🔥' : '✨'} Произнести</button>`;
+  } else {
+    html += `<button class="sd-cast-btn" disabled>Нет ячеек</button>`;
   }
-  if (sp.type === 'auto' && sp.dmg) {
-    return `<button class="atk-btn dmg" onclick="castAndRoll('${sp.id}')">💥${fire}</button>`;
-  }
-  if (sp.type === 'heal') {
-    return `<button class="atk-btn" onclick="castAndRoll('${sp.id}')">💚${fire}</button>`;
-  }
-  return `<button class="atk-btn" onclick="castAndRoll('${sp.id}')">✦${fire}</button>`;
+  html += `<button class="sd-close-btn" onclick="closeModal()">Закрыть</button>`;
+  html += `</div>`;
+
+  html += `</div>`;
+
+  document.getElementById('modalContent').innerHTML = html;
+  modal.classList.add('open');
+  document.body.style.overflow = 'hidden';
 }
 
+function castFromDetail(spellId) {
+  closeModal();
+  // Небольшая задержка, чтобы модалка успела закрыться перед тостом
+  setTimeout(() => castAndRoll(spellId), 80);
+}
+
+// ===== SPELL PICKER =====
 function openSpellPicker() {
   if (!currentClass || !currentSheetState) return;
   if (typeof SPELL_PICKS === 'undefined' || !SPELL_PICKS[currentClass]) return;
@@ -934,6 +996,7 @@ function toggleSpellPick(id, level) {
   renderSpellPicker();
 }
 
+// ===== CAST =====
 function castAndRoll(spellId) {
   const sp = SPELLS[spellId];
   if (!sp || !currentSheetState) return;
@@ -1053,7 +1116,6 @@ function initApp() {
     }
   }
 
-  // Restore character
   const saved = loadCharState();
   if (saved) {
     currentMethod = saved.currentMethod || 'standard';
@@ -1071,7 +1133,6 @@ function initApp() {
 
   renderAll();
 
-  // Name live update
   const nameEl = document.getElementById('charName');
   if (nameEl) nameEl.addEventListener('input', () => {
     saveCharState();
