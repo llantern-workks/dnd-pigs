@@ -189,6 +189,43 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
   background: var(--enemy); color: #17130e; border-color: var(--enemy);
 }
 
+/* ===== SCENE PREVIEW LINK IN PLOT ===== */
+.scene-preview-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(217, 165, 94, 0.45);
+  color: var(--accent);
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  vertical-align: middle;
+  margin-left: 4px;
+  transition: all 0.15s ease;
+}
+.scene-preview-link:hover,
+.scene-preview-link:active {
+  background: var(--accent);
+  color: #17130e;
+}
+
+.preview-canvas-box {
+  background: #140f0b;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 10px 0 12px;
+}
+.preview-canvas-box canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 /* ===== PATH CARD ===== */
 .path-card {
   background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
@@ -236,6 +273,318 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
 }
 .enemy-card .ec-quick .q-hp { color: var(--hp); }
 .enemy-card .ec-quick .q-ac { color: var(--ac); }
+
+/* ===== BATTLE MAP, FLOORS, FURNITURE, NPC TOKENS & ZOOM ===== */
+.map-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.map-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.map-zoom-btn {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  padding: 6px 9px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.map-zoom-btn.zoom-label {
+  min-width: 48px;
+  text-align: center;
+  color: var(--accent);
+}
+.map-zoom-btn:active {
+  background: var(--surface-2);
+}
+
+.map-present-btn {
+  background: var(--accent-soft);
+  border: 1px solid rgba(217, 165, 94, 0.45);
+  color: var(--accent);
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.map-present-btn:active {
+  background: var(--accent);
+  color: #17130e;
+}
+
+.map-size-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.map-size-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.map-size-btn.active {
+  background: var(--accent);
+  color: #17130e;
+  border-color: var(--accent);
+}
+
+.map-floor-switcher {
+  margin-left: auto;
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+.map-floor-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.map-floor-btn.active {
+  background: var(--accent);
+  color: #17130e;
+}
+
+.map-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.map-preset-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 9px 4px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.map-preset-btn:active {
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+.map-preset-btn.accent {
+  background: var(--accent-soft);
+  border-color: rgba(217, 165, 94, 0.45);
+  color: var(--accent);
+}
+
+.map-board-wrap {
+  background: linear-gradient(180deg, #211b14 0%, #17120d 100%);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 8px;
+  margin-bottom: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
+}
+.map-viewport {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #140f0b;
+  touch-action: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 232, 196, 0.08);
+}
+#battleCanvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  transform-origin: 0 0;
+  touch-action: none;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: center;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.map-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.map-toolbar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+@media (min-width: 560px) {
+  .map-toolbar {
+    grid-template-columns: repeat(8, 1fr);
+  }
+}
+.map-tool-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 9px 4px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-tool-btn.active {
+  background: var(--accent);
+  color: #17130e;
+  border-color: var(--accent);
+}
+
+.map-subbar {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+.map-sub-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.map-sub-chip {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-sub-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.color-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.color-dot.active {
+  border-color: #fff;
+  transform: scale(1.12);
+}
+.map-mini-action {
+  margin-left: auto;
+  background: none;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* Полноэкранный режим показа игрокам */
+.map-present-bar {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 13.5px;
+  flex-wrap: wrap;
+}
+.map-present-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.map-present-bar button {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-present-bar .map-floor-btn.active {
+  background: var(--accent);
+  color: #17130e;
+  border-color: var(--accent);
+}
+.map-board-wrap.presenting {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  border-radius: 0;
+  margin: 0;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #120f0b;
+}
+.map-board-wrap.presenting .map-present-bar {
+  display: flex;
+}
+.map-board-wrap.presenting .map-viewport {
+  flex: 1;
+  max-height: calc(100vh - 105px);
+}
 
 /* ===== DICE ===== */
 .dice-result {
@@ -524,7 +873,6 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
   font-size: 11.5px; margin-top: 5px; font-weight: 600; color: var(--text);
 }
 
-/* Preview card shown when class is pending confirmation */
 .class-preview {
   background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
   border: 1px solid var(--accent); border-radius: 16px;
@@ -567,7 +915,6 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
 }
 .confirm-btn.primary:active { background: var(--accent-bright); }
 
-/* Badge shown when class is confirmed */
 .class-badge {
   display: flex; justify-content: space-between; align-items: center;
   padding: 12px 16px; background: var(--surface);
@@ -607,6 +954,35 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
 .cs-meta { font-size: 13px; color: var(--text-muted); margin-top: 5px; }
 .cs-meta b { color: var(--accent); font-weight: 600; }
 
+.cs-header-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.cs-header-actions .change-class-btn {
+  flex: 1;
+  text-align: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 10px;
+  font-size: 13px;
+}
+.cs-header-actions .change-class-btn.danger {
+  color: var(--enemy);
+  border-color: rgba(232, 150, 132, 0.3);
+}
+.cs-header-actions .change-class-btn:active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.cs-header-actions .change-class-btn.danger:active {
+  background: var(--enemy-soft);
+  color: var(--enemy);
+  border-color: var(--enemy);
+}
+
 /* Combat bar (HP + AC) */
 .cs-combat-bar { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
 .cs-combat-box {
@@ -631,7 +1007,6 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
   margin-top: 4px; line-height: 1.3;
 }
 
-/* HP tracker */
 .hp-tracker {
   display: flex; align-items: center; justify-content: center; gap: 8px;
 }
@@ -719,7 +1094,6 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
 }
 .cs-panel-body { padding: 6px 14px 10px; }
 
-/* Collapsible panels */
 .cs-collapsible .cs-panel-title { cursor: pointer; user-select: none; }
 .cs-collapsible .cs-toggle {
   font-size: 11px; color: var(--accent);
@@ -963,9 +1337,7 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
   pointer-events: none;
 }
 
-/* ============================================================
-   SPELL DETAIL MODAL (карточка заклинания)
-   ============================================================ */
+/* ===== SPELL DETAIL MODAL ===== */
 .spell-detail { text-align: center; }
 
 .sd-icon {
@@ -1141,37 +1513,4 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
   .hp-tracker button { width: 34px; height: 34px; font-size: 18px; }
   .sd-grid { grid-template-columns: 1fr 1fr; }
   .sd-name { font-size: 22px; }
-}
-/* ===== НОВЫЕ КНОПКИ В ШАПКЕ ПЕРСОНАЖА ===== */
-.cs-header-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.cs-header-actions .change-class-btn {
-  flex: 1;
-  text-align: center;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  padding: 10px;
-  font-size: 13px;
-}
-
-.cs-header-actions .change-class-btn.danger {
-  color: var(--enemy);
-  border-color: rgba(232, 150, 132, 0.3);
-}
-
-.cs-header-actions .change-class-btn:active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.cs-header-actions .change-class-btn.danger:active {
-  background: var(--enemy-soft);
-  color: var(--enemy);
-  border-color: var(--enemy);
 }

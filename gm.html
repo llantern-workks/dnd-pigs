@@ -27,7 +27,7 @@
   <details>
     <summary><button class="check" data-check="scene-0" aria-label="Отметить"></button><span class="summary-text">Сцена 0 · Бар «Три копыта»</span></summary>
     <div class="details-body">
-      <p>Дон Хрюкас орёт: потерян ящик «особого сала». Срок — до полуночи.</p>
+      <p>Дон Хрюкас орёт: потерян ящик «особого сала». Срок — до полуночи. <button class="scene-preview-link" onclick="openScenePreview('tavern')">🗺 Предпросмотр сцены</button></p>
       <p><b>Крыши игроков:</b></p>
       <ul>
         <li><b>Игрок А</b> — знает бабку Хавронью (скупщица краденого), может договориться.</li>
@@ -40,7 +40,7 @@
   <details>
     <summary><button class="check" data-check="scene-1" aria-label="Отметить"></button><span class="summary-text">Сцена 1 · Обязательная стычка</span></summary>
     <div class="details-body">
-      <p>Трое <span class="eref" data-enemy="dolzhnik">хряков-должников</span> хотят отобрать последнее.</p>
+      <p>Трое <span class="eref" data-enemy="dolzhnik">хряков-должников</span> хотят отобрать последнее. <button class="scene-preview-link" onclick="openScenePreview('alley')">🗺 Предпросмотр сцены</button></p>
       <ul>
         <li><b>Победа</b> — +10 монет, нож.</li>
         <li><b>Убеждение DC 12</b> — один сдаёт наводку: «Клыкастые хранят товар на складе».</li>
@@ -52,17 +52,17 @@
   <p class="hint">После переулка игроки выбирают один путь:</p>
   <div class="path-card">
     <button class="check" data-check="scene-2a" aria-label="Отметить"></button>
-    <div><div class="title">2А · Лавка бабки Хавроньи</div>Стелс + социалка. Тише едешь — меньше врагов.
+    <div><div class="title">2А · Лавка бабки Хавроньи <button class="scene-preview-link" onclick="openScenePreview('shop')">🗺 Вид сцены</button></div>Стелс + социалка. Тише едешь — меньше врагов.
       <div class="reward">💰 До 200 монет + скупщица как союзник</div></div>
   </div>
   <div class="path-card">
     <button class="check" data-check="scene-2b" aria-label="Отметить"></button>
-    <div><div class="title">2Б · Казино дона</div>Обман и азарт. Можно сорвать куш или влететь.
+    <div><div class="title">2Б · Казино дона <button class="scene-preview-link" onclick="openScenePreview('casino')">🗺 Вид сцены</button></div>Обман и азарт. Можно сорвать куш или влететь.
       <div class="reward">💰 До 300 монет (или 0 + бой)</div></div>
   </div>
   <div class="path-card">
     <button class="check" data-check="scene-2v" aria-label="Отметить"></button>
-    <div><div class="title">2В · Склад Клыкастых</div>Прямая драка или хитрая афера. Самый опасный путь.
+    <div><div class="title">2В · Склад Клыкастых <button class="scene-preview-link" onclick="openScenePreview('warehouse')">🗺 Вид сцены</button></div>Прямая драка или хитрая афера. Самый опасный путь.
       <div class="reward">💰 Товар дона = долг закрыт</div></div>
   </div>
   <h2>Таймлайн</h2>
@@ -144,6 +144,114 @@
       </ul>
     </div>
   </details>
+</section>
+
+<section id="tab-map">
+  <div class="map-header-row">
+    <h2 style="margin:0;border:none;padding:0;">Боевая сцена</h2>
+    <div class="map-header-actions">
+      <button class="map-zoom-btn" onclick="stepMapZoom(-0.25)" title="Уменьшить">−</button>
+      <button class="map-zoom-btn zoom-label" id="mapZoomLabel" onclick="resetMapZoom()" title="Сбросить масштаб">100%</button>
+      <button class="map-zoom-btn" onclick="stepMapZoom(0.25)" title="Увеличить">+</button>
+      <button class="map-present-btn" onclick="toggleMapPresent()">👁 Игрокам</button>
+    </div>
+  </div>
+  <p class="hint" id="mapSceneDesc">Выбери размер, этаж и локацию · 1 клетка = 5 фт</p>
+
+  <div class="map-size-bar">
+    <span class="map-sub-label">Размер:</span>
+    <button class="map-size-btn active" data-size="30x20" onclick="setMapGridSize(30, 20, this)">30×20</button>
+    <button class="map-size-btn" data-size="30x30" onclick="setMapGridSize(30, 30, this)">30×30</button>
+    <button class="map-size-btn" data-size="40x40" onclick="setMapGridSize(40, 40, this)">40×40</button>
+
+    <div class="map-floor-switcher" id="mapFloorSwitcher">
+      <button class="map-floor-btn active" data-floor="1" onclick="setActiveFloor(1)">1 эт.</button>
+      <button class="map-floor-btn" data-floor="2" onclick="setActiveFloor(2)">2 эт.</button>
+    </div>
+  </div>
+
+  <div class="map-presets">
+    <button class="map-preset-btn" onclick="generateMapScene('alley')">🧱 Переулок</button>
+    <button class="map-preset-btn" onclick="generateMapScene('tavern')">🍺 Бар</button>
+    <button class="map-preset-btn" onclick="generateMapScene('shop')">🧹 Лавка</button>
+    <button class="map-preset-btn" onclick="generateMapScene('casino')">🎰 Казино</button>
+    <button class="map-preset-btn" onclick="generateMapScene('warehouse')">📦 Склад</button>
+    <button class="map-preset-btn" onclick="generateMapScene('district')">🏘 Квартал</button>
+    <button class="map-preset-btn accent" onclick="generateMapScene('random')">🎲 Случайная</button>
+    <button class="map-preset-btn" onclick="clearMapAll()">🗑 Пустое</button>
+  </div>
+
+  <div class="map-board-wrap" id="mapBoardWrap">
+    <div class="map-present-bar">
+      <span id="mapPresentTitle">Боевая сцена · 1 кл. = 5 фт</span>
+      <div class="map-present-controls">
+        <button class="map-floor-btn active" data-floor="1" onclick="setActiveFloor(1)">1 эт.</button>
+        <button class="map-floor-btn" data-floor="2" onclick="setActiveFloor(2)">2 эт.</button>
+        <button onclick="stepMapZoom(-0.25)">−</button>
+        <span id="mapPresentZoom">100%</span>
+        <button onclick="stepMapZoom(0.25)">+</button>
+        <button onclick="resetMapZoom()">1:1</button>
+        <button onclick="toggleMapPresent()">✕ Выйти</button>
+      </div>
+    </div>
+    <div class="map-viewport" id="mapViewport">
+      <canvas id="battleCanvas" width="900" height="600"></canvas>
+    </div>
+    <div class="map-legend">
+      <span><i style="background:#6e5d4c"></i>Стена</span>
+      <span><i style="background:#a6703e"></i>Мебель</span>
+      <span><i style="background:#4f8558"></i>Дверь</span>
+      <span><i style="background:#d9a55e"></i>Лестница</span>
+      <span><i style="background:#e09b52"></i>NPC / житель</span>
+      <span><i style="background:#c45c47"></i>Очаг / опасность</span>
+    </div>
+  </div>
+
+  <div class="map-toolbar">
+    <button class="map-tool-btn active" data-tool="pan" onclick="setMapTool('pan', this)">✋ Обзор</button>
+    <button class="map-tool-btn" data-tool="pen" onclick="setMapTool('pen', this)">✏️ Кисть</button>
+    <button class="map-tool-btn" data-tool="wall" onclick="setMapTool('wall', this)">🧱 Стена</button>
+    <button class="map-tool-btn" data-tool="cover" onclick="setMapTool('cover', this)">🪑 Мебель</button>
+    <button class="map-tool-btn" data-tool="door" onclick="setMapTool('door', this)">🚪 Дверь</button>
+    <button class="map-tool-btn" data-tool="stairs" onclick="setMapTool('stairs', this)">🪜 Лестница</button>
+    <button class="map-tool-btn" data-tool="npc" onclick="setMapTool('npc', this)">🐷 NPC</button>
+    <button class="map-tool-btn" data-tool="erase" onclick="setMapTool('erase', this)">🧹 Ластик</button>
+  </div>
+
+  <div class="map-subbar" id="mapFurnitureBar">
+    <span class="map-sub-label">Мебель:</span>
+    <button class="map-sub-chip active" data-sub="table" onclick="setFurnitureSub('table', this)">🍽 Стол</button>
+    <button class="map-sub-chip" data-sub="poker" onclick="setFurnitureSub('poker', this)">🃏 Покер</button>
+    <button class="map-sub-chip" data-sub="bar" onclick="setFurnitureSub('bar', this)">🍺 Стойка</button>
+    <button class="map-sub-chip" data-sub="sofa" onclick="setFurnitureSub('sofa', this)">🛋 Диван</button>
+    <button class="map-sub-chip" data-sub="bed" onclick="setFurnitureSub('bed', this)">🛏 Кровать</button>
+    <button class="map-sub-chip" data-sub="rug" onclick="setFurnitureSub('rug', this)">🟥 Ковёр</button>
+    <button class="map-sub-chip" data-sub="shelf" onclick="setFurnitureSub('shelf', this)">🗄 Стеллаж</button>
+    <button class="map-sub-chip" data-sub="crate" onclick="setFurnitureSub('crate', this)">📦 Ящик</button>
+    <button class="map-sub-chip" data-sub="barrel" onclick="setFurnitureSub('barrel', this)">🛢 Бочка</button>
+    <button class="map-sub-chip" data-sub="plant" onclick="setFurnitureSub('plant', this)">🌿 Декор</button>
+  </div>
+
+  <div class="map-subbar" id="mapNpcBar">
+    <span class="map-sub-label">Токен NPC:</span>
+    <button class="map-sub-chip active" data-npc="patron" onclick="setNpcKind('patron', this)">🐷 Гость</button>
+    <button class="map-sub-chip" data-npc="passerby" onclick="setNpcKind('passerby', this)">🚶 Прохожий</button>
+    <button class="map-sub-chip" data-npc="guard" onclick="setNpcKind('guard', this)">🛡 Охрана</button>
+    <button class="map-sub-chip" data-npc="don" onclick="setNpcKind('don', this)">👑 Дон</button>
+    <button class="map-sub-chip" data-npc="babka" onclick="setNpcKind('babka', this)">🧹 Хавронья</button>
+    <button class="map-sub-chip" data-npc="klyk" onclick="setNpcKind('klyk', this)">🦷 Клык</button>
+    <button class="map-sub-chip" data-npc="shuler" onclick="setNpcKind('shuler', this)">🃏 Шулер</button>
+  </div>
+
+  <div class="map-subbar" id="mapPenColors">
+    <span class="map-sub-label">Цвет:</span>
+    <button class="color-dot active" style="background:#e3b36b" onclick="setPenColor('#e3b36b', this)"></button>
+    <button class="color-dot" style="background:#e89684" onclick="setPenColor('#e89684', this)"></button>
+    <button class="color-dot" style="background:#8dbd77" onclick="setPenColor('#8dbd77', this)"></button>
+    <button class="color-dot" style="background:#88aede" onclick="setPenColor('#88aede', this)"></button>
+    <button class="color-dot" style="background:#f2eadc" onclick="setPenColor('#f2eadc', this)"></button>
+    <button class="map-mini-action" onclick="clearPenLines()">Стереть линии</button>
+  </div>
 </section>
 
 <section id="tab-enemies">
@@ -293,6 +401,7 @@
 <nav>
   <button class="active" onclick="showTab('plot', this)"><span class="ico">📖</span>Сюжет</button>
   <button onclick="showTab('scenes', this)"><span class="ico">🎬</span>Сцены</button>
+  <button onclick="showTab('map', this)"><span class="ico">🗺️</span>Карта</button>
   <button onclick="showTab('enemies', this)"><span class="ico">⚔️</span>Враги</button>
   <button onclick="showTab('npc', this)"><span class="ico">🐷</span>NPC</button>
   <button onclick="showTab('players', this)"><span class="ico">👤</span>Игроки</button>
