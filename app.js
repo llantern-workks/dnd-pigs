@@ -61,12 +61,10 @@ function openEnemy(id) {
     <div class="sb-name">${e.name}</div>
     ${e.count ? `<div class="sb-count">×${e.count}</div>` : ''}
   </div>`;
-
   html += `<div class="sb-stats">
     <div class="sb-stat hp"><div class="sb-stat-label">Хиты</div><div class="sb-stat-val">${e.hp}</div></div>
     <div class="sb-stat ac"><div class="sb-stat-label">КД</div><div class="sb-stat-val">${e.ac}</div></div>
   </div>`;
-
   if (e.attacks && e.attacks.length) {
     html += '<div class="sb-section"><div class="sb-section-title">Атаки</div>';
     e.attacks.forEach(a => {
@@ -78,13 +76,11 @@ function openEnemy(id) {
     });
     html += '</div>';
   }
-
   if (e.traits && e.traits.length) {
     html += '<div class="sb-section"><div class="sb-section-title">Черты</div>';
     e.traits.forEach(t => { html += `<div class="sb-trait">${t}</div>`; });
     html += '</div>';
   }
-
   document.getElementById('modalContent').innerHTML = html;
   modal.classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -121,7 +117,7 @@ function rollAdv(mode) {
   el.querySelector('.small').textContent = (mode === 1 ? 'преимущество' : 'помеха') + ' · ' + a + ' / ' + b;
 }
 
-// ===== CLICKABLE ROLLS (from sheet) =====
+// ===== CLICKABLE ROLLS =====
 function rollCheck(mod, label) {
   mod = parseInt(mod, 10) || 0;
   const d = Math.floor(Math.random() * 20) + 1;
@@ -228,12 +224,15 @@ function updateTimerDisplay() {
   else if (timerSeconds < 300) el.classList.add('warning');
 }
 
-// ===== CHARACTER =====
+// ===== CHARACTER STATE =====
 let currentMethod = 'standard';
 let currentClass = null;
 let currentRolls = null;
 let currentChar = null;
 let currentSheetState = null;
+let pendingClass = null;      // выбран, но не подтверждён
+let classConfirmed = false;   // подтверждён и можно играть
+let previousClass = null;     // для отмены "смены класса"
 
 function roll4d6() {
   const dice = [1,2,3,4].map(() => Math.floor(Math.random() * 6) + 1);
@@ -250,24 +249,67 @@ function setMethod(m) {
     for (let i = 0; i < 6; i++) currentRolls.push(roll4d6());
     currentRolls.sort((a, b) => b - a);
   }
-  renderCharacter(); saveCharState();
+  // Обновляем превью, если класс уже выбран но не подтверждён
+  if (pendingClass) renderClassSection();
+  if (classConfirmed) renderCharacter();
+  saveCharState();
 }
 function rerollStats() {
   currentRolls = [];
   for (let i = 0; i < 6; i++) currentRolls.push(roll4d6());
   currentRolls.sort((a, b) => b - a);
-  currentSheetState = null;
-  try { localStorage.removeItem('pigSheetState'); } catch(e) {}
-  renderCharacter(); saveCharState();
+  if (pendingClass) renderClassSection();
+  if (classConfirmed) {
+    currentSheetState = null;
+    try { localStorage.removeItem('pigSheetState'); } catch(e) {}
+    renderCharacter();
+  }
+  saveCharState();
 }
-function selectClass(cls) {
-  if (cls !== currentClass) {
+
+function selectPendingClass(cls) {
+  pendingClass = cls;
+  renderClassSection();
+}
+function confirmClass() {
+  if (!pendingClass) return;
+  currentClass = pendingClass;
+  pendingClass = null;
+  previousClass = null;
+  classConfirmed = true;
+  if (!currentSheetState || currentSheetState.classKey !== currentClass) {
     currentSheetState = null;
     try { localStorage.removeItem('pigSheetState'); } catch(e) {}
   }
-  currentClass = cls;
-  document.querySelectorAll('.class-btn').forEach(b => b.classList.toggle('active', b.dataset.class === cls));
-  renderCharacter(); saveCharState();
+  const setup = document.getElementById('setupDetails');
+  if (setup) setup.removeAttribute('open');
+  saveCharState();
+  renderAll();
+  toast('✅ Класс подтверждён');
+}
+function cancelChangeClass() {
+  if (previousClass) {
+    // Отмена смены — возвращаем старый
+    currentClass = previousClass;
+    previousClass = null;
+    classConfirmed = true;
+    pendingClass = null;
+    const setup = document.getElementById('setupDetails');
+    if (setup) setup.removeAttribute('open');
+    renderAll();
+  } else {
+    // Первый выбор — назад к сетке
+    pendingClass = null;
+    renderClassSection();
+  }
+}
+function changeClass() {
+  previousClass = currentClass;
+  classConfirmed = false;
+  pendingClass = null;
+  const setup = document.getElementById('setupDetails');
+  if (setup) setup.setAttribute('open', '');
+  renderAll();
 }
 
 function generateCharacter(className, method) {
@@ -309,10 +351,9 @@ function generateCharacter(className, method) {
   const weaponBonus = weaponMod + profBonus;
   const dmgBonus = weaponMod !== 0 ? (weaponMod > 0 ? '+' + weaponMod : weaponMod) : '';
   const weaponFull = cls.weaponDmg + dmgBonus;
-  const hitDieLabel = 'd' + cls.hitDie;
   const initMod = scores.dex.mod;
   return { cls, classKey: className, scores, hp, ac, saves, skills, passivePerception, profBonus,
-    weaponBonus, weaponFull, hitDieLabel, initMod };
+    weaponBonus, weaponFull, initMod };
 }
 
 function fmtMod(n) { return n >= 0 ? '+' + n : '' + n; }
@@ -443,7 +484,57 @@ function resetSheet() {
   }
 }
 
-// ===== RENDER CHARACTER =====
+// ===== RENDER: CLASS SECTION =====
+function renderClassSection() {
+  const el = document.getElementById('classSection');
+  if (!el) return;
+
+  if (!classConfirmed && !pendingClass) {
+    // Показываем сетку
+    let html = '<div class="field-label">Выбери класс</div><div class="class-grid">';
+    Object.entries(CLASSES).forEach(([key, cls]) => {
+      html += `<button class="class-btn" data-class="${key}" onclick="selectPendingClass('${key}')">
+        <div class="class-icon">${cls.icon}</div>
+        <div class="class-name">${cls.name}</div>
+      </button>`;
+    });
+    html += '</div>';
+    el.innerHTML = html;
+  } else if (!classConfirmed && pendingClass) {
+    // Превью + подтверждение
+    const cls = CLASSES[pendingClass];
+    const preview = generateCharacter(pendingClass, currentMethod);
+    const cancelLabel = previousClass ? 'Отмена' : 'Другой';
+    el.innerHTML = `
+      <div class="field-label">Подтверди выбор</div>
+      <div class="class-preview">
+        <div class="class-preview-icon">${cls.icon}</div>
+        <div class="class-preview-name">${cls.name}</div>
+        <div class="class-preview-stats">
+          <span>❤ ${preview.hp} HP</span>
+          <span>🛡 ${preview.ac} КД</span>
+          <span>⚔ ${fmtMod(preview.weaponBonus)}</span>
+        </div>
+        <div class="class-preview-saves">Спасброски: ${cls.saves.map(a => ABIL_SHORT[a]).join(' · ')}</div>
+      </div>
+      <div class="class-preview-actions">
+        <button class="confirm-btn primary" onclick="confirmClass()">✅ Подтвердить</button>
+        <button class="confirm-btn" onclick="cancelChangeClass()">↩ ${cancelLabel}</button>
+      </div>
+    `;
+  } else {
+    // Подтверждено — маленький бейдж
+    const cls = CLASSES[currentClass];
+    el.innerHTML = `
+      <div class="class-badge">
+        <span>${cls.icon} <b>${cls.name}</b> · 1 ур.</span>
+        <button class="change-class-btn" onclick="changeClass()">⚙ Сменить</button>
+      </div>
+    `;
+  }
+}
+
+// ===== RENDER: CHARACTER =====
 function panelOpen(key, def) {
   if (!currentSheetState || !currentSheetState.panels) return def;
   const v = currentSheetState.panels[key];
@@ -453,10 +544,13 @@ function panelOpen(key, def) {
 function renderCharacter() {
   const sheet = document.getElementById('charSheet');
   if (!sheet) return;
-  if (!currentClass) {
-    sheet.innerHTML = '<div class="empty-sheet">Выбери класс — персонаж сгенерируется автоматически</div>';
-    currentChar = null; currentSheetState = null; return;
+
+  if (!classConfirmed || !currentClass) {
+    sheet.innerHTML = '<div class="empty-sheet">Выбери и подтверди класс ↑</div>';
+    currentChar = null;
+    return;
   }
+
   const char = generateCharacter(currentClass, currentMethod);
   currentChar = char;
   if (!char) return;
@@ -478,13 +572,11 @@ function renderCharacter() {
 
   let html = '<div class="cs">';
 
-  // HEADER
   html += `<div class="cs-header">
     <div class="cs-name">${esc(name)}</div>
     <div class="cs-meta">Хряк · <b>${c.name}</b> · 1 уровень · Нейтральный</div>
   </div>`;
 
-  // COMBAT BAR
   const hpClass = S.hp <= S.maxHp / 3 ? 'hp-current low' : 'hp-current';
   html += '<div class="cs-combat-bar">';
   html += `<div class="cs-combat-box">
@@ -503,7 +595,6 @@ function renderCharacter() {
   </div>`;
   html += '</div>';
 
-  // QUICK STRIP
   html += '<div class="cs-quick">';
   html += `<div class="cs-quick-box" onclick="rollCheck(${char.initMod}, 'Инициатива')">
     <div class="cs-quick-label">Инициатива</div><div class="cs-quick-val">${fmtMod(char.initMod)}</div></div>`;
@@ -515,7 +606,6 @@ function renderCharacter() {
     <div class="cs-quick-label">Пасс.воспр.</div><div class="cs-quick-val">${char.passivePerception}</div></div>`;
   html += '</div>';
 
-  // ABILITIES
   html += '<div class="cs-abilities">';
   ['str','dex','con','int','wis','cha'].forEach(a => {
     const s = char.scores[a];
@@ -527,7 +617,7 @@ function renderCharacter() {
   });
   html += '</div>';
 
-  // ATTACKS (always visible)
+  // ATTACKS
   html += '<div class="cs-panel"><div class="cs-panel-title">⚔ Атаки</div><div class="cs-panel-body">';
   html += `<div class="cs-attack-row">
     <div class="atk-main">
@@ -541,7 +631,7 @@ function renderCharacter() {
   </div>`;
   html += '</div></div>';
 
-  // SPELL SLOTS (visible if any)
+  // SLOTS
   if (S.slots.length) {
     html += '<div class="cs-panel"><div class="cs-panel-title">✨ Ячейки заклинаний</div><div class="cs-panel-body">';
     S.slots.forEach((s, si) => {
@@ -556,7 +646,7 @@ function renderCharacter() {
     html += '</div></div>';
   }
 
-  // RESOURCES (visible if any)
+  // RESOURCES
   if (S.resources.length) {
     html += '<div class="cs-panel"><div class="cs-panel-title">🔥 Ресурсы</div><div class="cs-panel-body">';
     S.resources.forEach((r, ri) => {
@@ -570,12 +660,11 @@ function renderCharacter() {
     html += '</div></div>';
   }
 
-  // SAVES (collapsible, closed)
+  // SAVES
   const savesOpen = panelOpen('saves', false);
   html += `<div class="cs-panel cs-collapsible" data-panel-key="saves" data-open="${savesOpen}">
-    <div class="cs-panel-title" onclick="togglePanel(this)">
-      <span>🛡 Спасброски</span><span class="cs-toggle">▾</span>
-    </div><div class="cs-panel-body">`;
+    <div class="cs-panel-title" onclick="togglePanel(this)"><span>🛡 Спасброски</span><span class="cs-toggle">▾</span></div>
+    <div class="cs-panel-body">`;
   ['str','dex','con','int','wis','cha'].forEach(a => {
     const sv = char.saves[a];
     const dot = sv.prof ? '<span class="dot">●</span>' : '<span class="spacer-dot">●</span>';
@@ -586,12 +675,11 @@ function renderCharacter() {
   });
   html += '</div></div>';
 
-  // SKILLS (collapsible, closed)
+  // SKILLS
   const skillsOpen = panelOpen('skills', false);
   html += `<div class="cs-panel cs-collapsible" data-panel-key="skills" data-open="${skillsOpen}">
-    <div class="cs-panel-title" onclick="togglePanel(this)">
-      <span>📚 Навыки</span><span class="cs-toggle">▾</span>
-    </div><div class="cs-panel-body">`;
+    <div class="cs-panel-title" onclick="togglePanel(this)"><span>📚 Навыки</span><span class="cs-toggle">▾</span></div>
+    <div class="cs-panel-body">`;
   char.skills.forEach(sk => {
     const dot = sk.prof ? '<span class="dot">●</span>' : '<span class="spacer-dot">●</span>';
     const expertMark = sk.expert ? ' ●●' : '';
@@ -602,7 +690,7 @@ function renderCharacter() {
   });
   html += '</div></div>';
 
-  // INVENTORY (collapsible, open)
+  // INVENTORY
   const invOpen = panelOpen('inventory', true);
   html += `<div class="cs-panel cs-collapsible" data-panel-key="inventory" data-open="${invOpen}">
     <div class="cs-panel-title" onclick="togglePanel(this)">
@@ -627,12 +715,11 @@ function renderCharacter() {
   }
   html += '</div></div>';
 
-  // WALLET (collapsible, open)
+  // WALLET
   const walletOpen = panelOpen('wallet', true);
   html += `<div class="cs-panel cs-collapsible" data-panel-key="wallet" data-open="${walletOpen}">
-    <div class="cs-panel-title" onclick="togglePanel(this)">
-      <span>💰 Кошелёк</span><span class="cs-toggle">▾</span>
-    </div><div class="cs-panel-body">`;
+    <div class="cs-panel-title" onclick="togglePanel(this)"><span>💰 Кошелёк</span><span class="cs-toggle">▾</span></div>
+    <div class="cs-panel-body">`;
   const coins = [
     { key: 'gold', label: '🪙 Золото' },
     { key: 'silver', label: '⚪ Серебро' },
@@ -650,12 +737,11 @@ function renderCharacter() {
   });
   html += '</div></div>';
 
-  // FEATURES (collapsible, closed)
+  // FEATURES
   const featsOpen = panelOpen('features', false);
   html += `<div class="cs-panel cs-collapsible" data-panel-key="features" data-open="${featsOpen}">
-    <div class="cs-panel-title" onclick="togglePanel(this)">
-      <span>🌟 Умения и черты</span><span class="cs-toggle">▾</span>
-    </div><div class="cs-panel-body">`;
+    <div class="cs-panel-title" onclick="togglePanel(this)"><span>🌟 Умения и черты</span><span class="cs-toggle">▾</span></div>
+    <div class="cs-panel-body">`;
   html += `<div class="cs-feature"><div class="feat-name">Железное брюхо</div><div class="feat-desc">Преимущество на спасброски от ядов и болезней.</div></div>`;
   html += `<div class="cs-feature"><div class="feat-name">Хрячье упрямство</div><div class="feat-desc">При 0 HP (если не убит сразу) реакцией встаёшь на колено. В следующий ход — одно действие, затем падаешь. 1/долг.</div></div>`;
   html += `<div class="cs-feature"><div class="feat-name">Норьё</div><div class="feat-desc">Копаешь мягкий грунт 5 фт/ход. Руками.</div></div>`;
@@ -664,12 +750,11 @@ function renderCharacter() {
   });
   html += '</div></div>';
 
-  // PROFICIENCIES (collapsible, closed)
+  // PROFICIENCIES
   const profOpen = panelOpen('profs', false);
   html += `<div class="cs-panel cs-collapsible" data-panel-key="profs" data-open="${profOpen}">
-    <div class="cs-panel-title" onclick="togglePanel(this)">
-      <span>📖 Владения и языки</span><span class="cs-toggle">▾</span>
-    </div><div class="cs-panel-body">`;
+    <div class="cs-panel-title" onclick="togglePanel(this)"><span>📖 Владения и языки</span><span class="cs-toggle">▾</span></div>
+    <div class="cs-panel-body">`;
   html += `<div class="cs-line"><b>Доспехи:</b> ${esc(c.armor)}</div>`;
   html += `<div class="cs-line"><b>Оружие:</b> ${esc(c.weapons)}</div>`;
   html += `<div class="cs-line"><b>Инструменты:</b> ${esc(c.tools)}</div>`;
@@ -677,13 +762,11 @@ function renderCharacter() {
   html += `<div class="cs-line"><b>Языки:</b> Общий, Хрячный</div>`;
   html += '</div></div>';
 
-  // REST BUTTONS
   html += `<div class="cs-actions">
     <button onclick="longRest()">🌙 Долгий отдых</button>
     <button onclick="shortRest()">☕ Короткий отдых</button>
   </div>`;
 
-  // MAIN ACTIONS
   html += `<div class="cs-actions">
     <button class="primary" onclick="printChar()">🖨 PDF</button>
     <button onclick="copyShareLink()">🔗 Ссылка</button>
@@ -695,6 +778,16 @@ function renderCharacter() {
 
   html += '</div>';
   sheet.innerHTML = html;
+}
+
+// ===== RENDER ALL =====
+function renderAll() {
+  document.querySelectorAll('.method-btn[data-method]').forEach(b =>
+    b.classList.toggle('active', b.dataset.method === currentMethod));
+  const rr = document.getElementById('rerollRow');
+  if (rr) rr.style.display = currentMethod === 'roll' ? 'block' : 'none';
+  renderClassSection();
+  renderCharacter();
 }
 
 // ===== PRINT =====
@@ -870,7 +963,7 @@ function toast(msg) {
   setTimeout(() => t.remove(), 2200);
 }
 
-// ===== SHARE LINK (GitHub Pages friendly) =====
+// ===== SHARE LINK =====
 function encodeState(obj) {
   const json = JSON.stringify(obj);
   return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -883,23 +976,16 @@ function decodeState(str) {
   } catch(e) { return null; }
 }
 function getShareBase() {
-  // Fallback для file://
   if (location.protocol === 'file:') {
     return location.href.split('#')[0].replace(/gm\.html.*$/, 'index.html');
   }
   const url = new URL(location.href);
   url.hash = '';
   url.search = '';
-  // pathname: /repo/index.html | /repo/ | /repo | /repo/gm.html ...
   const parts = url.pathname.split('/');
   const last = parts[parts.length - 1];
-  if (!last || !last.includes('.')) {
-    // это папка, надо добавить index.html
-    parts.push('index.html');
-  } else {
-    // заменить имя файла (gm.html → index.html)
-    parts[parts.length - 1] = 'index.html';
-  }
+  if (!last || !last.includes('.')) parts.push('index.html');
+  else parts[parts.length - 1] = 'index.html';
   url.pathname = parts.join('/');
   return url.toString();
 }
@@ -932,16 +1018,16 @@ function applyStateFromHash() {
   currentClass = data.c;
   currentMethod = data.m || 'standard';
   currentRolls = data.r || null;
-  if (data.n) document.getElementById('charName').value = data.n;
-
-  document.querySelectorAll('.class-btn').forEach(b => b.classList.toggle('active', b.dataset.class === data.c));
-  document.querySelectorAll('.method-btn[data-method]').forEach(b => b.classList.toggle('active', b.dataset.method === currentMethod));
-  document.getElementById('rerollRow').style.display = currentMethod === 'roll' ? 'block' : 'none';
-
+  classConfirmed = true;
+  pendingClass = null;
+  previousClass = null;
+  if (data.n) {
+    const nameEl = document.getElementById('charName');
+    if (nameEl) nameEl.value = data.n;
+  }
   const char = generateCharacter(currentClass, currentMethod);
   if (data.s && data.s.classKey === currentClass) currentSheetState = data.s;
   else currentSheetState = buildSheetState(char, currentClass);
-  renderCharacter();
   history.replaceState(null, '', location.pathname);
   toast('Лист загружен из ссылки');
   return true;
@@ -952,7 +1038,8 @@ function saveCharState() {
   try {
     localStorage.setItem('pigCharState', JSON.stringify({
       method: currentMethod, cls: currentClass, rolls: currentRolls,
-      name: document.getElementById('charName').value
+      name: document.getElementById('charName').value,
+      confirmed: classConfirmed
     }));
   } catch(e) {}
 }
@@ -961,43 +1048,26 @@ function restoreCharState() {
     const s = localStorage.getItem('pigCharState');
     if (!s) return;
     const st = JSON.parse(s);
-    if (st.name) document.getElementById('charName').value = st.name;
-    if (st.method) {
-      currentMethod = st.method;
-      document.querySelectorAll('.method-btn[data-method]').forEach(b => b.classList.toggle('active', b.dataset.method === st.method));
-      document.getElementById('rerollRow').style.display = st.method === 'roll' ? 'block' : 'none';
-    }
+    const nameEl = document.getElementById('charName');
+    if (st.name && nameEl) nameEl.value = st.name;
+    if (st.method) currentMethod = st.method;
     if (st.rolls) currentRolls = st.rolls;
     if (st.cls && CLASSES[st.cls]) {
       currentClass = st.cls;
-      document.querySelectorAll('.class-btn').forEach(b => b.classList.toggle('active', b.dataset.class === st.cls));
-      renderCharacter();
+      classConfirmed = st.confirmed !== false;
     }
   } catch(e) {}
 }
-function buildClassGrid() {
-  const grid = document.getElementById('classGrid');
-  if (!grid) return;
-  grid.innerHTML = '';
-  Object.entries(CLASSES).forEach(([key, cls]) => {
-    const btn = document.createElement('button');
-    btn.className = 'class-btn';
-    btn.dataset.class = key;
-    btn.onclick = () => selectClass(key);
-    btn.innerHTML = `<div class="class-icon">${cls.icon}</div><div class="class-name">${cls.name}</div>`;
-    grid.appendChild(btn);
-  });
-}
 
 // ===== INIT =====
-buildClassGrid();
+let hashApplied = applyStateFromHash();
+if (!hashApplied) restoreCharState();
 
 if (isGM) {
   renderEnemyGrid();
   loadInit();
   updateTimerDisplay();
   restoreChecks();
-  if (!applyStateFromHash()) restoreCharState();
   const savedTab = (() => { try { return localStorage.getItem('pigTab'); } catch(e) { return null; } })();
   if (savedTab && savedTab !== 'plot') {
     const names = ['plot','scenes','enemies','npc','players','tools'];
@@ -1009,14 +1079,19 @@ if (isGM) {
   }
   const initInp = document.getElementById('initName');
   if (initInp) initInp.addEventListener('keydown', e => { if (e.key === 'Enter') addInit(); });
-} else {
-  if (!applyStateFromHash()) restoreCharState();
+}
+
+renderAll();
+
+if (classConfirmed) {
+  const setup = document.getElementById('setupDetails');
+  if (setup) setup.removeAttribute('open');
 }
 
 const charNameEl = document.getElementById('charName');
 if (charNameEl) {
   charNameEl.addEventListener('input', () => {
     saveCharState();
-    if (currentClass) renderCharacter();
+    if (classConfirmed) renderCharacter();
   });
 }
