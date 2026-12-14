@@ -545,17 +545,9 @@ function renderClassSection() {
       </div>
     `;
   } else {
-    const cls = CLASSES[currentClass];
-    el.innerHTML = `
-      <div class="class-badge">
-        <span>${cls.icon} <b>${cls.name}</b> · 1 ур.</span>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="change-class-btn" onclick="changeClass()">⚙ Сменить</button>
-          <button class="change-class-btn" onclick="recreateCharacter()"
-            style="color:var(--enemy);border-color:rgba(232,150,132,0.4);">↺ Пересоздать</button>
-        </div>
-      </div>
-    `;
+    // Если класс подтверждён, мы скрываем старый бейдж.
+    // Кнопки перенесены в шапку листа персонажа (renderCharacter).
+    el.innerHTML = '';
   }
 }
 
@@ -598,10 +590,14 @@ function renderCharacter() {
 
   let html = '<div class="cs">';
 
-  // Header
+  // Header (Имя + Класс + Кнопки действий)
   html += `<div class="cs-header">
     <div class="cs-name">${esc(name)}</div>
     <div class="cs-meta">Хряк · <b>${c.name}</b> · 1 уровень · Нейтральный</div>
+    <div class="cs-header-actions">
+      <button class="change-class-btn" onclick="changeClass()">⚙ Сменить</button>
+      <button class="change-class-btn danger" onclick="recreateCharacter()">↺ Пересоздать</button>
+    </div>
   </div>`;
 
   // HP + AC
@@ -901,7 +897,6 @@ function openSpellDetail(spellId) {
 
 function castFromDetail(spellId) {
   closeModal();
-  // Небольшая задержка, чтобы модалка успела закрыться перед тостом
   setTimeout(() => castAndRoll(spellId), 80);
 }
 
@@ -915,6 +910,11 @@ function openSpellPicker() {
   modal.classList.add('open');
   document.body.style.overflow = 'hidden';
   renderSpellPicker();
+}
+
+function closeSpellPicker() {
+  closeModal();
+  renderCharacter(); // ← Обновляем лист персонажа, чтобы выбранные заклинания сразу появились
 }
 
 function renderSpellPicker() {
@@ -956,7 +956,7 @@ function renderSpellPicker() {
   }
 
   html += `<div class="cs-actions" style="margin-top:20px;">
-    <button class="primary" onclick="closeModal()">Готово</button>
+    <button class="primary" onclick="closeSpellPicker()">Готово</button>
   </div>`;
 
   document.getElementById('modalContent').innerHTML = html;
