@@ -13,7 +13,7 @@
 <header>
   <div class="logo">🐷</div>
   <div>
-    <h1>Свинская мафия</h1>
+    <h1></h1>
     <div class="sub">Твой персонаж</div>
   </div>
 </header>
@@ -43,8 +43,10 @@
     <h2>Генератор персонажа</h2>
     <p class="hint">1 уровень · раса Хряк · автоматическое заполнение</p>
 
-    <div class="field-label">Имя</div>
-    <input class="name-input" id="charName" placeholder="Например, Борька Клыкастый" maxlength="40">
+    <div id="nameSection">
+      <div class="field-label">Имя</div>
+      <input class="name-input" id="charName" placeholder="Например, Борька Клыкастый" maxlength="40">
+    </div>
 
     <div class="field-label">Характеристики</div>
     <div class="method-row">
@@ -55,7 +57,7 @@
       <button class="method-btn" style="width:100%" onclick="rerollStats()">🎲 Перебросить</button>
     </div>
 
-    <div id="classSection"></div>  <!-- ← НОВОЕ: заменяет field-label + class-grid -->
+    <div id="classSection"></div>
 
     <div class="char-sheet" id="charSheet">
       <div class="empty-sheet">Выбери класс — персонаж сгенерируется автоматически</div>
@@ -73,7 +75,7 @@
 </div>
 
 <script src="data.js"></script>
-<script src="spells.js"></script>  <!-- ← НОВОЕ -->
+<script src="spells.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

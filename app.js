@@ -80,7 +80,7 @@ function openEnemy(id) {
     html += '<div class="sb-section"><div class="sb-section-title">Атаки</div>';
     e.attacks.forEach(a => {
       const bonus = parseInt(a.bonus, 10) || 0;
-      html += `<div class="sb-attack" onclick="rollAttack(${bonus}, '${a.name.replace(/'/g, "\\'")}')">
+      html += `<div class="sb-attack" onclick="rollAttack(${bonus}, '${a.name.replace(/'/g, "\'")}')">
         <div class="sb-atk-name">${a.name}</div>
         <div class="sb-atk-math">${a.bonus} · ${a.dmg}</div>
       </div>`;
@@ -545,8 +545,6 @@ function renderClassSection() {
       </div>
     `;
   } else {
-    // Если класс подтверждён, мы скрываем старый бейдж.
-    // Кнопки перенесены в шапку листа персонажа (renderCharacter).
     el.innerHTML = '';
   }
 }
@@ -763,8 +761,17 @@ function renderCharacter() {
   });
   html += '</div></div>';
 
-  // Inventory
-  html += '<div class="cs-panel"><div class="cs-panel-title"><span>🎒 Инвентарь</span><button class="mini-btn" style="margin-left:auto;" onclick="addItem()">+</button></div><div class="cs-panel-body">';
+  // Inventory (collapsible)
+  const invOpen = panelOpen('inventory', true);
+  html += `<div class="cs-panel cs-collapsible" data-panel-key="inventory" data-open="${invOpen}">
+    <div class="cs-panel-title" onclick="togglePanel(this)">
+      <span>🎒 Инвентарь</span>
+      <span style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+        <button class="mini-btn" onclick="event.stopPropagation(); addItem()">+</button>
+        <span class="cs-toggle">▾</span>
+      </span>
+    </div>
+    <div class="cs-panel-body">`;
   if (!S.inventory.length) {
     html += '<div class="cs-line" style="text-align:center;color:var(--text-dim);">Пусто</div>';
   }
@@ -779,8 +786,11 @@ function renderCharacter() {
   });
   html += '</div></div>';
 
-  // Wallet
-  html += '<div class="cs-panel"><div class="cs-panel-title">💰 Кошелёк</div><div class="cs-panel-body">';
+  // Wallet (collapsible)
+  const walletOpen = panelOpen('wallet', true);
+  html += `<div class="cs-panel cs-collapsible" data-panel-key="wallet" data-open="${walletOpen}">
+    <div class="cs-panel-title" onclick="togglePanel(this)"><span>💰 Кошелёк</span><span class="cs-toggle">▾</span></div>
+    <div class="cs-panel-body">`;
   [{k:'gold',l:'Золото',i:'🟡'},{k:'silver',l:'Серебро',i:'⚪'},{k:'copper',l:'Медь',i:'🟤'}].forEach(co => {
     html += `<div class="wallet-row">
       <span class="wallet-label">${co.i} ${co.l}</span>
@@ -793,19 +803,28 @@ function renderCharacter() {
   });
   html += '</div></div>';
 
-  // Features
-  html += '<div class="cs-panel"><div class="cs-panel-title">🌟 Умения класса</div><div class="cs-panel-body">';
+  // Features (class + race)
+  html += '<div class="cs-panel"><div class="cs-panel-title">🌟 Умения</div><div class="cs-panel-body">';
   c.features.forEach(f => {
     html += `<div class="cs-feature"><div class="feat-name">${f.name}</div><div class="feat-desc">${f.desc}</div></div>`;
   });
+  if (typeof RACE_FEATURES !== 'undefined') {
+    RACE_FEATURES.forEach(f => {
+      html += `<div class="cs-feature"><div class="feat-name">${f.name}</div><div class="feat-desc">${f.desc}</div></div>`;
+    });
+  }
   html += '</div></div>';
 
-  // Equipment
-  html += `<div class="cs-panel"><div class="cs-panel-title">📋 Снаряжение</div><div class="cs-panel-body">
-    <div class="cs-line"><b>Оружие:</b> ${c.weapons}</div>
-    <div class="cs-line"><b>Доспехи:</b> ${c.armor}</div>
-    <div class="cs-line"><b>Инструменты:</b> ${c.tools}</div>
-  </div></div>`;
+  // Proficiencies (collapsible)
+  const profsOpen = panelOpen('profs', false);
+  html += `<div class="cs-panel cs-collapsible" data-panel-key="profs" data-open="${profsOpen}">
+    <div class="cs-panel-title" onclick="togglePanel(this)"><span>📋 Владение</span><span class="cs-toggle">▾</span></div>
+    <div class="cs-panel-body">
+      <div class="cs-line"><b>Оружие:</b> ${c.weapons}</div>
+      <div class="cs-line"><b>Доспехи:</b> ${c.armor}</div>
+      <div class="cs-line"><b>Инструменты:</b> ${c.tools}</div>
+    </div>
+  </div>`;
 
   // Rest actions
   html += `<div class="cs-actions">
@@ -914,7 +933,7 @@ function openSpellPicker() {
 
 function closeSpellPicker() {
   closeModal();
-  renderCharacter(); // ← Обновляем лист персонажа, чтобы выбранные заклинания сразу появились
+  renderCharacter();
 }
 
 function renderSpellPicker() {
@@ -1097,6 +1116,10 @@ function recreateCharacter() {
 
 // ===== RENDER ALL =====
 function renderAll() {
+  const nameSection = document.getElementById('nameSection');
+  if (nameSection) {
+    nameSection.style.display = (classConfirmed && currentClass) ? 'none' : '';
+  }
   renderClassSection();
   renderCharacter();
 }
