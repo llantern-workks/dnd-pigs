@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Свинская мафия · GM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="gm">
+
+<header>
+  <div class="logo">🐷</div>
+  <div>
+    <h1>Свинская мафия</h1>
+    <div class="sub">Ваншот · 2 игрока · GM</div>
+  </div>
+</header>
+
+<main>
+
+<section id="tab-plot" class="active">
+  <h2>Цель</h2>
+  <div class="note">К <b>полуночи</b> принести дону <b>Хрюкасу</b> <b>500 монет</b>. Провал — сосиски.</div>
+  <h2>Завязка</h2>
+  <details>
+    <summary><button class="check" data-check="scene-0" aria-label="Отметить"></button><span class="summary-text">Сцена 0 · Бар «Три копыта»</span></summary>
+    <div class="details-body">
+      <p>Дон Хрюкас орёт: потерян ящик «особого сала». Срок — до полуночи.</p>
+      <p><b>Крыши игроков:</b></p>
+      <ul>
+        <li><b>Игрок А</b> — знает бабку Хавронью (скупщица краденого), может договориться.</li>
+        <li><b>Игрок Б</b> — воровские инструменты (преимущество на замки).</li>
+      </ul>
+      <p><b>Слухи в баре:</b> «у бабки сегодня выручка», «в казино дона шулер мухлюет», «Клыкастые получили товар».</p>
+    </div>
+  </details>
+  <h2>Переулок</h2>
+  <details>
+    <summary><button class="check" data-check="scene-1" aria-label="Отметить"></button><span class="summary-text">Сцена 1 · Обязательная стычка</span></summary>
+    <div class="details-body">
+      <p>Трое <span class="eref" data-enemy="dolzhnik">хряков-должников</span> хотят отобрать последнее.</p>
+      <ul>
+        <li><b>Победа</b> — +10 монет, нож.</li>
+        <li><b>Убеждение DC 12</b> — один сдаёт наводку: «Клыкастые хранят товар на складе».</li>
+        <li><b>Провал/бегство</b> — теряют 20 монет, идут дальше.</li>
+      </ul>
+    </div>
+  </details>
+  <h2>Развилка</h2>
+  <p class="hint">После переулка игроки выбирают один путь:</p>
+  <div class="path-card">
+    <button class="check" data-check="scene-2a" aria-label="Отметить"></button>
+    <div><div class="title">2А · Лавка бабки Хавроньи</div>Стелс + социалка. Тише едешь — меньше врагов.
+      <div class="reward">💰 До 200 монет + скупщица как союзник</div></div>
+  </div>
+  <div class="path-card">
+    <button class="check" data-check="scene-2b" aria-label="Отметить"></button>
+    <div><div class="title">2Б · Казино дона</div>Обман и азарт. Можно сорвать куш или влететь.
+      <div class="reward">💰 До 300 монет (или 0 + бой)</div></div>
+  </div>
+  <div class="path-card">
+    <button class="check" data-check="scene-2v" aria-label="Отметить"></button>
+    <div><div class="title">2В · Склад Клыкастых</div>Прямая драка или хитрая афера. Самый опасный путь.
+      <div class="reward">💰 Товар дона = долг закрыт</div></div>
+  </div>
+  <h2>Таймлайн</h2>
+  <div class="note">
+    <b>18:00</b> — дон даёт срок<br>
+    <b>~19:00</b> — переулок, стычка<br>
+    <b>~20:00–22:30</b> — выбранный путь<br>
+    <b>22:30–23:30</b> — дорога в бар, твист<br>
+    <b>00:00</b> — финал у дона
+  </div>
+</section>
+
+<section id="tab-scenes">
+  <h2>2А · Лавка бабки</h2>
+  <details>
+    <summary><button class="check" data-check="scene-2a" aria-label="Отметить"></button><span class="summary-text">Стелс + социалка · безопасный путь</span></summary>
+    <div class="details-body">
+      <p><b>Вход:</b> задняя дверь с замком — Ловкость DC 13 (у игрока Б преимущество).</p>
+      <p><b>Внутри:</b> <span class="eref" data-enemy="babka">Бабка Хавронья</span> со скалкой. Визжит на всю улицу — при шуме <span class="eref" data-enemy="straga">стража</span> через 2 раунда.</p>
+      <p><b>Варианты:</b></p>
+      <ul>
+        <li>Обокрасть тихо — Стелс DC 14</li>
+        <li>Уговорить на займ — Убеждение DC 15 (вернуть +100 сверху)</li>
+        <li>Припугнуть — Запугивание DC 13 (запомнит)</li>
+      </ul>
+      <p class="meta">Провал броска: бабка визжит → <span class="eref" data-enemy="straga">стража</span></p>
+      <p style="color:var(--green);font-size:12.5px;margin-top:10px;font-weight:600;">💰 200 монет + скупщица = союзник</p>
+    </div>
+  </details>
+  <h2>2Б · Казино дона</h2>
+  <details>
+    <summary><button class="check" data-check="scene-2b" aria-label="Отметить"></button><span class="summary-text">Обман + риск · до 300 монет</span></summary>
+    <div class="details-body">
+      <p><b>Вход:</b> фейс-контроль — Обман DC 12 или взятка 20 монет. Охраняет <span class="eref" data-enemy="ohr-kazino">охранник казино</span>.</p>
+      <p><b>Внутри:</b> <span class="eref" data-enemy="shuler">шулер</span> (Обман против Обмана DC 14) и <span class="eref" data-enemy="krupye">крупье</span>.</p>
+      <p><b>Варианты:</b></p>
+      <ul>
+        <li><b>Обыграть шулера:</b> 3 броска Обмана/Ловкости рук DC 14. Успех — 300 монет. Провал — бой с <span class="eref" data-enemy="ohr-kazino">2 охранниками</span> + <span class="eref" data-enemy="krupye">крупье</span>.</li>
+        <li><b>Ограбить кассу:</b> Стелс DC 15 + замок Ловкость DC 14. Успех — 250. Провал — <span class="eref" data-enemy="ohr-kazino">3 охранника</span> и тревога.</li>
+      </ul>
+      <p><b>Бонус:</b> обыграли шулера — «счастливый чип» (+1 к одному броску в финале).</p>
+      <p style="color:var(--green);font-size:12.5px;margin-top:10px;font-weight:600;">💰 До 300 монет, но риск потерять всё</p>
+    </div>
+  </details>
+  <h2>2В · Склад Клыкастых</h2>
+  <details>
+    <summary><button class="check" data-check="scene-2v" aria-label="Отметить"></button><span class="summary-text">Бой или афера · самый опасный путь</span></summary>
+    <div class="details-body">
+      <p><b>Охрана:</b> <span class="eref" data-enemy="bandit">2 бандита-хряка</span> и главарь <span class="eref" data-enemy="klyk">Клык</span>.</p>
+      <p><b>Варианты:</b></p>
+      <ul>
+        <li><b>Штурм:</b> бой, после победы забирают товар.</li>
+        <li><b>Обман:</b> притвориться курьерами дона — Обман DC 14. Товар без боя, но <span class="eref" data-enemy="klyk">Клык</span> позже придёт мстить (твист в финале).</li>
+        <li><b>Поджог:</b> Ловкость DC 13 + Стелс DC 12. Охрана бежит тушить.</li>
+      </ul>
+      <p><b>Товар:</b> ящик «особого сала» — дон зачёл бы как 500 монет.</p>
+      <p style="color:var(--green);font-size:12.5px;margin-top:10px;font-weight:600;">💰 Долг закрыт целиком, но потрёпаны</p>
+    </div>
+  </details>
+  <h2>Финал · Бар «Три копыта»</h2>
+  <details>
+    <summary><button class="check" data-check="scene-final" aria-label="Отметить"></button><span class="summary-text">Полночь · приёмка у дона</span></summary>
+    <div class="details-body">
+      <p><b>Принесли 500+ или товар</b> — <span class="eref" data-enemy="don">дон Хрюкас</span> доволен. Свобода + крючок на продолжение.</p>
+      <p><b>Принесли меньше</b> — «отработать» (одно дело), или бой с <span class="eref" data-enemy="verzila">2 верзилами</span>.</p>
+      <p><b>Провалили всё</b> — бой с <span class="eref" data-enemy="don">доном</span> и <span class="eref" data-enemy="verzila">верзилой</span>.</p>
+      <p><b>Твист:</b> если насолили кому-то в пути (<span class="eref" data-enemy="babka">бабка</span> / <span class="eref" data-enemy="shuler">шулер</span> / <span class="eref" data-enemy="klyk">Клык</span>) — этот NPC появляется и либо помогает, либо мешает.</p>
+    </div>
+  </details>
+  <h2>Твисты на выбор</h2>
+  <details>
+    <summary><button class="check" data-check="scene-twists" aria-label="Отметить"></button><span class="summary-text">Если хочется подкинуть перца</span></summary>
+    <div class="details-body">
+      <ul>
+        <li>Один из игроков — стукач дона, но в финале может передумать.</li>
+        <li>Шулер — старый друг бабки Хавроньи. Узнает «своих».</li>
+        <li>Клык — бывший партнёр дона. Знает, где дон хранит «настоящий» товар.</li>
+        <li>Ящик на складе пустой — внутри записка: «За тобой следят».</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="tab-enemies">
+  <h2>Все враги</h2>
+  <p class="hint">Нажми на карточку — откроется статблок</p>
+  <div class="enemy-grid" id="enemyGrid"></div>
+  <h2>Быстрые правила</h2>
+  <details>
+    <summary><button class="check" data-check="rule-dc" aria-label="Отметить"></button><span class="summary-text">Сложности (DC)</span></summary>
+    <div class="details-body">
+      <p>Легко <b>10</b> · Средне <b>13</b> · Сложно <b>15</b> · Очень сложно <b>18</b>.</p>
+      <p>Преимущество/помеха — кинь d20 дважды, возьми лучший/худший.</p>
+    </div>
+  </details>
+</section>
+
+<section id="tab-npc">
+  <h2>Главные</h2>
+  <details>
+    <summary><span class="summary-text">Дон Хрюкас</span></summary>
+    <div class="details-body"><p>Толстый хряк в золотой цепочке, с тростью-шпагой. Держит «Три копыта» и всю мафию квартала. Боится потерять лицо перед конкурентами — этим можно давить.</p></div>
+  </details>
+  <details>
+    <summary><span class="summary-text">Бабка Хавронья</span></summary>
+    <div class="details-body"><p>Скупщица краденого. Старая, но с характером и скалкой. Знает всех в квартале. Любит монеты и сплетни. Если обидеть — не забудет.</p></div>
+  </details>
+  <details>
+    <summary><span class="summary-text">Клык</span></summary>
+    <div class="details-body"><p>Главарь банды конкурентов. Один клык сломан, второй — острый. Хитрый, но азартный. Если обмануть — придёт мстить в самый неподходящий момент.</p></div>
+  </details>
+  <h2>Эпизодические</h2>
+  <details>
+    <summary><span class="summary-text">Шулер</span></summary>
+    <div class="details-body"><p>Дёрганый хряк с краплёной колодой. Боится дона больше, чем смерти. Если поймать за руку — сдаст всё.</p></div>
+  </details>
+  <details>
+    <summary><span class="summary-text">Крупье</span></summary>
+    <div class="details-body"><p>Молчаливый, огромный. Просто делает работу. Не подкупается, но и не рвётся в драку.</p></div>
+  </details>
+  <details>
+    <summary><span class="summary-text">Верзилы дона</span></summary>
+    <div class="details-body"><p>Два брата-близнеца. Один говорит «да», другой «нет». Никогда не расходятся.</p></div>
+  </details>
+</section>
+
+<section id="tab-players">
+  <h2>Раса · Хряк</h2>
+  <div class="race-intro">«Проще копытом в лоб ткнуть, чем сто раз умное слово молвить.»</div>
+  <div class="race-body">
+    <p>Крепкие свино-люди с равнинных ферм и городских окраин. Ценят еду, сон и честное слово. Упрямые, верные, не любят сложных законов — споры решают за столом или честной работой.</p>
+    <p><b>Внешность:</b> рост 160–180 см, кожа розовая/коричневая/чёрная со щетиной. Круглый мокрый пятачок, небольшие клыки, крупные наросты на спине и плечах.</p>
+    <p><b>Общество:</b> живут кланами во главе с самым уважаемым. Города пахнут дымом и едой, архитектура прочная и функциональная.</p>
+  </div>
+  <div class="race-traits">
+    <div class="race-trait"><div class="rt-name">+2 Сила, +1 Телосложение</div>Хряки от природы крепки и выносливы.</div>
+    <div class="race-trait"><div class="rt-name">Возраст · Размер · Скорость</div>Взрослеют к 16, живут до 70. Средний (до 180 см). 30 футов.</div>
+    <div class="race-trait"><div class="rt-name">Железное брюхо</div>Преимущество на спас. от ядов и болезней. Можно есть испорченную пищу без риска.</div>
+    <div class="race-trait"><div class="rt-name">Хрячье упрямство</div>При 0 HP, если не убит сразу — реакцией встаёшь на колено. В следующий ход одно действие, потом падаешь без сознания. 1 раз до длинного отдыха.</div>
+    <div class="race-trait"><div class="rt-name">Норьё</div>Копаешь мягкий грунт со скоростью 5 футов за ход. Руками, не камень.</div>
+    <div class="race-trait"><div class="rt-name">Языки · Мировоззрение</div>Общий и Хрячный. Чаще нейтральные или нейтрально-добрые.</div>
+  </div>
+
+  <h2>Генератор персонажа</h2>
+  <p class="hint">1 уровень · раса Хряк · автоматическое заполнение</p>
+
+  <div class="field-label">Имя</div>
+  <input class="name-input" id="charName" placeholder="Например, Борька Клыкастый" maxlength="40">
+
+  <div class="field-label">Характеристики</div>
+  <div class="method-row">
+    <button class="method-btn active" data-method="standard" onclick="setMethod('standard')">Стандартный набор</button>
+    <button class="method-btn" data-method="roll" onclick="setMethod('roll')">Бросок 4d6</button>
+  </div>
+  <div id="rerollRow" style="display:none; margin-bottom:8px;">
+    <button class="method-btn" style="width:100%" onclick="rerollStats()">🎲 Перебросить</button>
+  </div>
+
+  <div class="field-label">Класс</div>
+  <div class="class-grid" id="classGrid"></div>
+
+  <div class="char-sheet" id="charSheet">
+    <div class="empty-sheet">Выбери класс — персонаж сгенерируется автоматически</div>
+  </div>
+</section>
+
+<section id="tab-tools">
+  <h2>Кубы</h2>
+  <div class="dice-result" id="diceResult"><div class="big">—</div><div class="small">нажми на куб</div></div>
+  <div class="dice-grid">
+    <button class="dice-btn" onclick="roll(4)">d4</button>
+    <button class="dice-btn" onclick="roll(6)">d6</button>
+    <button class="dice-btn" onclick="roll(8)">d8</button>
+    <button class="dice-btn" onclick="roll(10)">d10</button>
+    <button class="dice-btn" onclick="roll(12)">d12</button>
+    <button class="dice-btn" onclick="roll(20)">d20</button>
+    <button class="dice-btn" onclick="rollAdv(1)">d20<small>преим.</small></button>
+    <button class="dice-btn" onclick="rollAdv(-1)">d20<small>помеха</small></button>
+    <button class="dice-btn" onclick="roll(100)">d100</button>
+  </div>
+
+  <h2>Инициатива</h2>
+  <div class="init-input">
+    <input id="initName" placeholder="Имя и инициатива (Хряк 14)">
+    <button onclick="addInit()">+</button>
+  </div>
+  <ul class="init-list" id="initList"></ul>
+  <div class="init-actions">
+    <button class="primary" onclick="nextTurn()">Следующий ход →</button>
+    <button onclick="clearInit()">Очистить</button>
+  </div>
+
+  <h2>Таймер до полуночи</h2>
+  <div class="timer-display" id="timerDisplay">60:00</div>
+  <div class="timer-btns">
+    <button onclick="setTimer(30)">30м</button>
+    <button onclick="setTimer(60)">60м</button>
+    <button onclick="setTimer(120)">2ч</button>
+    <button class="primary" onclick="toggleTimer()" id="timerBtn">Старт</button>
+  </div>
+
+  <h2>Шпаргалка</h2>
+  <details>
+    <summary><span class="summary-text">Правило трёх фактов</span></summary>
+    <div class="details-body">
+      <p>Не описывай красиво — перечисли <b>три вещи, которые можно потрогать</b>:</p>
+      <p>«Склад. Ящики, темнота, воняет салом. Что делаете?»</p>
+    </div>
+  </details>
+  <details>
+    <summary><span class="summary-text">Отдай описание игрокам</span></summary>
+    <div class="details-body">
+      <p>«Опиши, как твой хряк крадётся — прёт напролом или жмётся к стене?»</p>
+      <p>Игроки сами дорисуют сцену, ты только кивай и добавляй одну деталь.</p>
+    </div>
+  </details>
+</section>
+
+</main>
+
+<div class="print-only" id="printSheet"></div>
+
+<nav>
+  <button class="active" onclick="showTab('plot', this)"><span class="ico">📖</span>Сюжет</button>
+  <button onclick="showTab('scenes', this)"><span class="ico">🎬</span>Сцены</button>
+  <button onclick="showTab('enemies', this)"><span class="ico">⚔️</span>Враги</button>
+  <button onclick="showTab('npc', this)"><span class="ico">🐷</span>NPC</button>
+  <button onclick="showTab('players', this)"><span class="ico">👤</span>Игроки</button>
+  <button onclick="showTab('tools', this)"><span class="ico">🎲</span>Тулы</button>
+</nav>
+
+<div class="modal-backdrop" id="modalBackdrop" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-handle"></div>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
