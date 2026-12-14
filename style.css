@@ -574,6 +574,7 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
   padding: 12px 16px; background: var(--surface);
   border: 1px solid var(--border); border-radius: 12px;
   margin-bottom: 10px; font-size: 14px;
+  gap: 8px; flex-wrap: wrap;
 }
 .class-badge b { color: var(--accent); font-weight: 700; }
 .change-class-btn {
@@ -819,7 +820,7 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
   border-radius: 6px; font-size: 15px; font-weight: 700;
   line-height: 1; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
-  font-family: inherit; padding: 0;
+  font-family: inherit; padding: 0; text-transform: none;
 }
 .mini-btn:active { background: var(--accent); color: #17130e; }
 .mini-x {
@@ -908,6 +909,40 @@ details.setup-block > summary { grid-template-columns: 1fr 10px; }
   }
   body > *:not(#printSheet) { display: none !important; }
   #printSheet { display: block !important; }
+}
+
+/* ============================================================
+   НОВОЕ: SPELL PICKER
+   ============================================================ */
+.spell-pick {
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-3);
+  align-items: flex-start;
+  padding: 12px 14px;
+}
+.spell-pick.picked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.spell-pick.picked .sb-atk-math {
+  background: var(--accent);
+  color: #17130e;
+  border-radius: 6px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.spell-pick.disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 /* ===== MOBILE TWEAKS ===== */

@@ -13,6 +13,17 @@ function showTab(name, btn) {
   try { localStorage.setItem('pigTab', name); } catch(e) {}
 }
 
+// ===== TOAST =====
+function toast(msg) {
+  const existing = document.querySelector('.toast');
+  if (existing) existing.remove();
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
 // ===== CHECKBOXES =====
 function toggleCheck(btn, ev) {
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
@@ -230,9 +241,9 @@ let currentClass = null;
 let currentRolls = null;
 let currentChar = null;
 let currentSheetState = null;
-let pendingClass = null;      // выбран, но не подтверждён
-let classConfirmed = false;   // подтверждён и можно играть
-let previousClass = null;     // для отмены "смены класса"
+let pendingClass = null;
+let classConfirmed = false;
+let previousClass = null;
 
 function roll4d6() {
   const dice = [1,2,3,4].map(() => Math.floor(Math.random() * 6) + 1);
@@ -249,7 +260,6 @@ function setMethod(m) {
     for (let i = 0; i < 6; i++) currentRolls.push(roll4d6());
     currentRolls.sort((a, b) => b - a);
   }
-  // Обновляем превью, если класс уже выбран но не подтверждён
   if (pendingClass) renderClassSection();
   if (classConfirmed) renderCharacter();
   saveCharState();
@@ -281,24 +291,22 @@ function confirmClass() {
     currentSheetState = null;
     try { localStorage.removeItem('pigSheetState'); } catch(e) {}
   }
-  const setup = document.getElementById('setupDetails');
-  if (setup) setup.removeAttribute('open');
   saveCharState();
   renderAll();
   toast('✅ Класс подтверждён');
+  // ← НОВОЕ: авто-открытие выбора заклинаний для кастеров
+  if (typeof CASTER_CLASSES !== 'undefined' && CASTER_CLASSES.includes(currentClass)) {
+    setTimeout(openSpellPicker, 150);
+  }
 }
 function cancelChangeClass() {
   if (previousClass) {
-    // Отмена смены — возвращаем старый
     currentClass = previousClass;
     previousClass = null;
     classConfirmed = true;
     pendingClass = null;
-    const setup = document.getElementById('setupDetails');
-    if (setup) setup.removeAttribute('open');
     renderAll();
   } else {
-    // Первый выбор — назад к сетке
     pendingClass = null;
     renderClassSection();
   }
@@ -307,8 +315,6 @@ function changeClass() {
   previousClass = currentClass;
   classConfirmed = false;
   pendingClass = null;
-  const setup = document.getElementById('setupDetails');
-  if (setup) setup.setAttribute('open', '');
   renderAll();
 }
 
@@ -381,6 +387,7 @@ function buildSheetState(char, classKey) {
     hp: char.hp, maxHp: char.hp, tempHp: 0,
     slots: initSlots(classKey),
     resources: initResources(classKey, char),
+    spells: { cantrips: [], level1: [] },  // ← НОВОЕ
     inventory: char.cls.equipment.split(',').map(s => ({ name: s.trim(), qty: 1 })),
     wallet: { gold: 50, silver: 0, copper: 0 },
     panels: {}
@@ -392,6 +399,24 @@ function saveSheetState() {
 function loadSheetState() {
   try { const s = localStorage.getItem('pigSheetState'); if (s) return JSON.parse(s); } catch(e) {}
   return null;
+}
+
+// ===== CHAR STATE PERSIST =====
+function saveCharState() {
+  try {
+    const nameEl = document.getElementById('charName');
+    localStorage.setItem('pigCharState', JSON.stringify({
+      currentClass, currentMethod, currentRolls, classConfirmed, pendingClass,
+      name: (nameEl && nameEl.value) || ''
+    }));
+  } catch(e) {}
+}
+function loadCharState() {
+  try {
+    const s = localStorage.getItem('pigCharState');
+    if (!s) return null;
+    return JSON.parse(s);
+  } catch(e) { return null; }
 }
 
 // ===== DYNAMIC ACTIONS =====
@@ -490,7 +515,6 @@ function renderClassSection() {
   if (!el) return;
 
   if (!classConfirmed && !pendingClass) {
-    // Показываем сетку
     let html = '<div class="field-label">Выбери класс</div><div class="class-grid">';
     Object.entries(CLASSES).forEach(([key, cls]) => {
       html += `<button class="class-btn" data-class="${key}" onclick="selectPendingClass('${key}')">
@@ -501,7 +525,6 @@ function renderClassSection() {
     html += '</div>';
     el.innerHTML = html;
   } else if (!classConfirmed && pendingClass) {
-    // Превью + подтверждение
     const cls = CLASSES[pendingClass];
     const preview = generateCharacter(pendingClass, currentMethod);
     const cancelLabel = previousClass ? 'Отмена' : 'Другой';
@@ -523,12 +546,15 @@ function renderClassSection() {
       </div>
     `;
   } else {
-    // Подтверждено — маленький бейдж
     const cls = CLASSES[currentClass];
     el.innerHTML = `
       <div class="class-badge">
         <span>${cls.icon} <b>${cls.name}</b> · 1 ур.</span>
-        <button class="change-class-btn" onclick="changeClass()">⚙ Сменить</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="change-class-btn" onclick="changeClass()">⚙ Сменить</button>
+          <button class="change-class-btn" onclick="recreateCharacter()"
+            style="color:var(--enemy);border-color:rgba(232,150,132,0.4);">↺ Пересоздать</button>
+        </div>
       </div>
     `;
   }
@@ -562,6 +588,7 @@ function renderCharacter() {
   }
   currentSheetState.maxHp = char.hp;
   if (currentSheetState.hp > currentSheetState.maxHp) currentSheetState.hp = currentSheetState.maxHp;
+  if (!currentSheetState.spells) currentSheetState.spells = { cantrips: [], level1: [] };
   saveSheetState();
 
   const nameEl = document.getElementById('charName');
@@ -572,11 +599,13 @@ function renderCharacter() {
 
   let html = '<div class="cs">';
 
+  // Header
   html += `<div class="cs-header">
     <div class="cs-name">${esc(name)}</div>
     <div class="cs-meta">Хряк · <b>${c.name}</b> · 1 уровень · Нейтральный</div>
   </div>`;
 
+  // HP + AC
   const hpClass = S.hp <= S.maxHp / 3 ? 'hp-current low' : 'hp-current';
   html += '<div class="cs-combat-bar">';
   html += `<div class="cs-combat-box">
@@ -595,6 +624,7 @@ function renderCharacter() {
   </div>`;
   html += '</div>';
 
+  // Quick strip
   html += '<div class="cs-quick">';
   html += `<div class="cs-quick-box" onclick="rollCheck(${char.initMod}, 'Инициатива')">
     <div class="cs-quick-label">Инициатива</div><div class="cs-quick-val">${fmtMod(char.initMod)}</div></div>`;
@@ -606,6 +636,7 @@ function renderCharacter() {
     <div class="cs-quick-label">Пасс.воспр.</div><div class="cs-quick-val">${char.passivePerception}</div></div>`;
   html += '</div>';
 
+  // Abilities
   html += '<div class="cs-abilities">';
   ['str','dex','con','int','wis','cha'].forEach(a => {
     const s = char.scores[a];
@@ -617,7 +648,7 @@ function renderCharacter() {
   });
   html += '</div>';
 
-  // ATTACKS
+  // Attacks
   html += '<div class="cs-panel"><div class="cs-panel-title">⚔ Атаки</div><div class="cs-panel-body">';
   html += `<div class="cs-attack-row">
     <div class="atk-main">
@@ -631,7 +662,7 @@ function renderCharacter() {
   </div>`;
   html += '</div></div>';
 
-  // SLOTS
+  // Spell slots
   if (S.slots.length) {
     html += '<div class="cs-panel"><div class="cs-panel-title">✨ Ячейки заклинаний</div><div class="cs-panel-body">';
     S.slots.forEach((s, si) => {
@@ -646,7 +677,7 @@ function renderCharacter() {
     html += '</div></div>';
   }
 
-  // RESOURCES
+  // Resources
   if (S.resources.length) {
     html += '<div class="cs-panel"><div class="cs-panel-title">🔥 Ресурсы</div><div class="cs-panel-body">';
     S.resources.forEach((r, ri) => {
@@ -660,7 +691,54 @@ function renderCharacter() {
     html += '</div></div>';
   }
 
-  // SAVES
+  // ЗАКЛИНАНИЯ
+  if (typeof CASTER_CLASSES !== 'undefined' && CASTER_CLASSES.includes(currentClass)) {
+    const picks = SPELL_PICKS[currentClass] || { cantrips: 0, level1: 0 };
+    const knownCantrips = (S.spells.cantrips || []).map(id => SPELLS[id] ? { id, ...SPELLS[id] } : null).filter(Boolean);
+    const knownLevel1 = (S.spells.level1 || []).map(id => SPELLS[id] ? { id, ...SPELLS[id] } : null).filter(Boolean);
+    const hasSpells = knownCantrips.length > 0 || knownLevel1.length > 0;
+    const castStat = CAST_STAT[currentClass];
+    const spellMod = char.scores[castStat].mod;
+    const saveDC = 8 + char.profBonus + spellMod;
+
+    html += `<div class="cs-panel">
+      <div class="cs-panel-title">
+        <span>🔮 Заклинания <span style="color:var(--text-dim);font-weight:500;font-size:10px;">DC ${saveDC}</span></span>
+        <button class="mini-btn" style="width:auto;padding:0 10px;height:24px;font-size:11px;margin-left:auto;" onclick="openSpellPicker()">
+          ${hasSpells ? 'Изменить' : 'Выбрать'}
+        </button>
+      </div>
+      <div class="cs-panel-body">`;
+
+    if (!hasSpells) {
+      html += `<div class="cs-line" style="text-align:center;color:var(--text-dim);">
+        Заклинания не выбраны — нажми «Выбрать»<br>
+        <small style="font-size:11px;">Доступно: ${picks.cantrips} заговоров, ${picks.level1} заклинаний 1 круга</small>
+      </div>`;
+    } else {
+      knownCantrips.forEach(sp => {
+        html += `<div class="cs-attack-row">
+          <div class="atk-main">
+            <div class="atk-name">${sp.name} <span style="font-size:10px;color:var(--text-dim);">· заговор</span></div>
+            <div class="atk-meta">${sp.school} · ${sp.range}${sp.dmg ? ` · ${sp.dmg} ${sp.dmgType || ''}` : ''}</div>
+          </div>
+          <div class="atk-actions">${spellActionBtn(sp, false)}</div>
+        </div>`;
+      });
+      knownLevel1.forEach(sp => {
+        html += `<div class="cs-attack-row">
+          <div class="atk-main">
+            <div class="atk-name">🔥 ${sp.name} <span style="font-size:10px;color:var(--accent);">· 1 круг</span></div>
+            <div class="atk-meta">${sp.school} · ${sp.range}${sp.dmg ? ` · ${sp.dmg} ${sp.dmgType || ''}` : ''}</div>
+          </div>
+          <div class="atk-actions">${spellActionBtn(sp, true)}</div>
+        </div>`;
+      });
+    }
+    html += '</div></div>';
+  }
+
+  // Saves
   const savesOpen = panelOpen('saves', false);
   html += `<div class="cs-panel cs-collapsible" data-panel-key="saves" data-open="${savesOpen}">
     <div class="cs-panel-title" onclick="togglePanel(this)"><span>🛡 Спасброски</span><span class="cs-toggle">▾</span></div>
@@ -675,7 +753,7 @@ function renderCharacter() {
   });
   html += '</div></div>';
 
-  // SKILLS
+  // Skills
   const skillsOpen = panelOpen('skills', false);
   html += `<div class="cs-panel cs-collapsible" data-panel-key="skills" data-open="${skillsOpen}">
     <div class="cs-panel-title" onclick="togglePanel(this)"><span>📚 Навыки</span><span class="cs-toggle">▾</span></div>
@@ -683,415 +761,322 @@ function renderCharacter() {
   char.skills.forEach(sk => {
     const dot = sk.prof ? '<span class="dot">●</span>' : '<span class="spacer-dot">●</span>';
     const expertMark = sk.expert ? ' ●●' : '';
-    html += `<div class="cs-row cs-row-clickable" onclick="rollCheck(${sk.mod}, '${sk.name}')">
+    html += `<div class="cs-row cs-row-clickable" onclick="rollCheck(${sk.mod}, '${esc(sk.name)}')">
       <span class="cs-row-name">${dot}${esc(sk.name)}${expertMark ? `<span style="color:var(--green);font-size:11px">${expertMark}</span>` : ''} <span class="cs-row-abil">${ABIL_SHORT[sk.abil]}</span></span>
-      <span class="cs-row-val ${sk.prof?'prof':''}">${fmtMod(sk.mod)}</span>
+      <span class="cs-row-val ${sk.prof ? 'prof' : ''}">${fmtMod(sk.mod)}</span>
     </div>`;
   });
   html += '</div></div>';
 
-  // INVENTORY
-  const invOpen = panelOpen('inventory', true);
-  html += `<div class="cs-panel cs-collapsible" data-panel-key="inventory" data-open="${invOpen}">
-    <div class="cs-panel-title" onclick="togglePanel(this)">
-      <span>🎒 Инвентарь</span>
-      <span style="display:flex; gap:6px; align-items:center;">
-        <button class="mini-btn" onclick="event.stopPropagation(); addItem()" title="Добавить">+</button>
-        <span class="cs-toggle">▾</span>
-      </span>
-    </div><div class="cs-panel-body">`;
+  // Inventory
+  html += '<div class="cs-panel"><div class="cs-panel-title"><span>🎒 Инвентарь</span><button class="mini-btn" style="margin-left:auto;" onclick="addItem()">+</button></div><div class="cs-panel-body">';
   if (!S.inventory.length) {
-    html += '<div class="cs-line" style="font-style:italic;">Пусто</div>';
-  } else {
-    S.inventory.forEach((it, i) => {
-      html += `<div class="inv-item">
-        <span class="inv-name">${esc(it.name)}</span>
-        <button class="mini-x" onclick="editQty(${i}, -1)">−</button>
-        <span class="inv-qty">×${it.qty}</span>
-        <button class="mini-x" onclick="editQty(${i}, 1)">+</button>
-        <button class="mini-x" onclick="removeItem(${i})" style="margin-left:4px;">×</button>
-      </div>`;
-    });
+    html += '<div class="cs-line" style="text-align:center;color:var(--text-dim);">Пусто</div>';
   }
+  S.inventory.forEach((it, i) => {
+    html += `<div class="inv-item">
+      <span class="inv-name">${esc(it.name)}</span>
+      <button class="mini-btn" onclick="editQty(${i}, -1)">−</button>
+      <span class="inv-qty">${it.qty}</span>
+      <button class="mini-btn" onclick="editQty(${i}, 1)">+</button>
+      <button class="mini-x" onclick="removeItem(${i})">×</button>
+    </div>`;
+  });
   html += '</div></div>';
 
-  // WALLET
-  const walletOpen = panelOpen('wallet', true);
-  html += `<div class="cs-panel cs-collapsible" data-panel-key="wallet" data-open="${walletOpen}">
-    <div class="cs-panel-title" onclick="togglePanel(this)"><span>💰 Кошелёк</span><span class="cs-toggle">▾</span></div>
-    <div class="cs-panel-body">`;
-  const coins = [
-    { key: 'gold', label: '🪙 Золото' },
-    { key: 'silver', label: '⚪ Серебро' },
-    { key: 'copper', label: '🟤 Медь' }
-  ];
-  coins.forEach(coin => {
+  // Wallet
+  html += '<div class="cs-panel"><div class="cs-panel-title">💰 Кошелёк</div><div class="cs-panel-body">';
+  [{k:'gold',l:'Золото',i:'🟡'},{k:'silver',l:'Серебро',i:'⚪'},{k:'copper',l:'Медь',i:'🟤'}].forEach(co => {
     html += `<div class="wallet-row">
-      <span class="wallet-label">${coin.label}</span>
+      <span class="wallet-label">${co.i} ${co.l}</span>
       <div class="wallet-ctrl">
-        <button onclick="event.stopPropagation(); changeWallet('${coin.key}', -1)">−</button>
-        <span class="wallet-val" onclick="event.stopPropagation(); editWallet('${coin.key}')">${S.wallet[coin.key]}</span>
-        <button onclick="event.stopPropagation(); changeWallet('${coin.key}', 1)">+</button>
+        <button onclick="changeWallet('${co.k}', -1)">−</button>
+        <span class="wallet-val" onclick="editWallet('${co.k}')">${S.wallet[co.k]}</span>
+        <button onclick="changeWallet('${co.k}', 1)">+</button>
       </div>
     </div>`;
   });
   html += '</div></div>';
 
-  // FEATURES
-  const featsOpen = panelOpen('features', false);
-  html += `<div class="cs-panel cs-collapsible" data-panel-key="features" data-open="${featsOpen}">
-    <div class="cs-panel-title" onclick="togglePanel(this)"><span>🌟 Умения и черты</span><span class="cs-toggle">▾</span></div>
-    <div class="cs-panel-body">`;
-  html += `<div class="cs-feature"><div class="feat-name">Железное брюхо</div><div class="feat-desc">Преимущество на спасброски от ядов и болезней.</div></div>`;
-  html += `<div class="cs-feature"><div class="feat-name">Хрячье упрямство</div><div class="feat-desc">При 0 HP (если не убит сразу) реакцией встаёшь на колено. В следующий ход — одно действие, затем падаешь. 1/долг.</div></div>`;
-  html += `<div class="cs-feature"><div class="feat-name">Норьё</div><div class="feat-desc">Копаешь мягкий грунт 5 фт/ход. Руками.</div></div>`;
+  // Features
+  html += '<div class="cs-panel"><div class="cs-panel-title">🌟 Умения класса</div><div class="cs-panel-body">';
   c.features.forEach(f => {
-    html += `<div class="cs-feature"><div class="feat-name">${esc(f.name)}</div><div class="feat-desc">${esc(f.desc)}</div></div>`;
+    html += `<div class="cs-feature"><div class="feat-name">${f.name}</div><div class="feat-desc">${f.desc}</div></div>`;
   });
   html += '</div></div>';
 
-  // PROFICIENCIES
-  const profOpen = panelOpen('profs', false);
-  html += `<div class="cs-panel cs-collapsible" data-panel-key="profs" data-open="${profOpen}">
-    <div class="cs-panel-title" onclick="togglePanel(this)"><span>📖 Владения и языки</span><span class="cs-toggle">▾</span></div>
-    <div class="cs-panel-body">`;
-  html += `<div class="cs-line"><b>Доспехи:</b> ${esc(c.armor)}</div>`;
-  html += `<div class="cs-line"><b>Оружие:</b> ${esc(c.weapons)}</div>`;
-  html += `<div class="cs-line"><b>Инструменты:</b> ${esc(c.tools)}</div>`;
-  html += `<div class="cs-line"><b>Спасброски:</b> ${c.saves.map(a => ABIL_NAMES[a]).join(', ')}</div>`;
-  html += `<div class="cs-line"><b>Языки:</b> Общий, Хрячный</div>`;
-  html += '</div></div>';
+  // Equipment
+  html += `<div class="cs-panel"><div class="cs-panel-title">📋 Снаряжение</div><div class="cs-panel-body">
+    <div class="cs-line"><b>Оружие:</b> ${c.weapons}</div>
+    <div class="cs-line"><b>Доспехи:</b> ${c.armor}</div>
+    <div class="cs-line"><b>Инструменты:</b> ${c.tools}</div>
+  </div></div>`;
 
+  // Rest actions
   html += `<div class="cs-actions">
-    <button onclick="longRest()">🌙 Долгий отдых</button>
-    <button onclick="shortRest()">☕ Короткий отдых</button>
-  </div>`;
-
-  html += `<div class="cs-actions">
-    <button class="primary" onclick="printChar()">🖨 PDF</button>
-    <button onclick="copyShareLink()">🔗 Ссылка</button>
-  </div>`;
-  html += `<div class="cs-actions" style="margin-top:8px;">
+    <button onclick="shortRest()">☕ Короткий</button>
+    <button onclick="longRest()">🌙 Долгий</button>
     <button onclick="resetSheet()">↺ Сброс</button>
-    <button onclick="copyChar()">📋 Текст</button>
   </div>`;
 
   html += '</div>';
   sheet.innerHTML = html;
 }
 
+// ===== SPELL SYSTEM =====
+function spellActionBtn(sp, usesSlot) {
+  const fire = usesSlot ? '🔥' : '';
+  if (sp.type === 'attack' && sp.dmg) {
+    return `<button class="atk-btn" onclick="castAndRoll('${sp.id}')">🎲${fire}</button>`;
+  }
+  if (sp.type === 'save' && sp.dmg) {
+    return `<button class="atk-btn dmg" onclick="castAndRoll('${sp.id}')">💥${fire}</button>`;
+  }
+  if (sp.type === 'save') {
+    return `<button class="atk-btn" onclick="castAndRoll('${sp.id}')">Спас${fire}</button>`;
+  }
+  if (sp.type === 'auto' && sp.dmg) {
+    return `<button class="atk-btn dmg" onclick="castAndRoll('${sp.id}')">💥${fire}</button>`;
+  }
+  if (sp.type === 'heal') {
+    return `<button class="atk-btn" onclick="castAndRoll('${sp.id}')">💚${fire}</button>`;
+  }
+  return `<button class="atk-btn" onclick="castAndRoll('${sp.id}')">✦${fire}</button>`;
+}
+
+function openSpellPicker() {
+  if (!currentClass || !currentSheetState) return;
+  if (typeof SPELL_PICKS === 'undefined' || !SPELL_PICKS[currentClass]) return;
+  if (!currentSheetState.spells) currentSheetState.spells = { cantrips: [], level1: [] };
+  const modal = document.getElementById('modalBackdrop');
+  if (!modal) return;
+  modal.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  renderSpellPicker();
+}
+
+function renderSpellPicker() {
+  const S = currentSheetState;
+  if (!S || !S.spells) S.spells = { cantrips: [], level1: [] };
+  const picks = SPELL_PICKS[currentClass];
+  const chosenCantrips = S.spells.cantrips || [];
+  const chosenLevel1 = S.spells.level1 || [];
+  const cls = CLASSES[currentClass];
+
+  let html = `<div class="sb-header">
+    <div class="sb-name">Заклинания</div>
+    <div class="sb-count">${cls.icon} ${cls.name}</div>
+  </div>`;
+
+  html += `<p class="hint" style="margin:0 0 4px;">
+    Заговоры: <b style="color:var(--accent)">${chosenCantrips.length}/${picks.cantrips}</b> ·
+    1 круг: <b style="color:var(--accent)">${chosenLevel1.length}/${picks.level1}</b>
+  </p>`;
+
+  const cantrips = getSpellsForClass(currentClass, 0);
+  if (cantrips.length) {
+    html += '<div class="sb-section-title" style="margin-top:14px;">Заговоры (бесплатно)</div>';
+    cantrips.forEach(s => {
+      const picked = chosenCantrips.includes(s.id);
+      const full = !picked && chosenCantrips.length >= picks.cantrips;
+      html += spellPickCard(s, picked, full, 0);
+    });
+  }
+
+  const lvl1 = getSpellsForClass(currentClass, 1);
+  if (lvl1.length) {
+    html += '<div class="sb-section-title" style="margin-top:18px;">1-й круг (тратит ячейку)</div>';
+    lvl1.forEach(s => {
+      const picked = chosenLevel1.includes(s.id);
+      const full = !picked && chosenLevel1.length >= picks.level1;
+      html += spellPickCard(s, picked, full, 1);
+    });
+  }
+
+  html += `<div class="cs-actions" style="margin-top:20px;">
+    <button class="primary" onclick="closeModal()">Готово</button>
+  </div>`;
+
+  document.getElementById('modalContent').innerHTML = html;
+}
+
+function spellPickCard(sp, picked, full, level) {
+  const disabled = full ? 'disabled' : '';
+  const cls = picked ? 'picked' : '';
+  return `<div class="sb-attack spell-pick ${cls} ${disabled}"
+    onclick="${full ? '' : `toggleSpellPick('${sp.id}', ${level})`}">
+    <div style="flex:1;min-width:0;">
+      <div class="sb-atk-name">${sp.name}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:2px;line-height:1.35;">
+        <b style="color:var(--accent);font-weight:600;">${sp.school}</b> · ${sp.time} · ${sp.range}
+        ${sp.dmg ? ` · <b style="color:var(--enemy);">${sp.dmg} ${sp.dmgType || ''}</b>` : ''}
+      </div>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:3px;line-height:1.35;">${sp.desc}</div>
+    </div>
+    <div class="sb-atk-math" style="min-width:32px;text-align:center;">${picked ? '✓' : '+'}</div>
+  </div>`;
+}
+
+function toggleSpellPick(id, level) {
+  if (!currentSheetState) return;
+  if (!currentSheetState.spells) currentSheetState.spells = { cantrips: [], level1: [] };
+  const picks = SPELL_PICKS[currentClass];
+  const key = level === 0 ? 'cantrips' : 'level1';
+  const max = level === 0 ? picks.cantrips : picks.level1;
+  const arr = currentSheetState.spells[key];
+  const idx = arr.indexOf(id);
+  if (idx >= 0) {
+    arr.splice(idx, 1);
+  } else if (arr.length < max) {
+    arr.push(id);
+  }
+  saveSheetState();
+  renderSpellPicker();
+}
+
+function castAndRoll(spellId) {
+  const sp = SPELLS[spellId];
+  if (!sp || !currentSheetState) return;
+  const S = currentSheetState;
+
+  if (sp.level === 1) {
+    const slot = S.slots.find(s => s.level === 1);
+    if (!slot || slot.used >= slot.total) {
+      toast('❌ Нет ячеек 1-го круга');
+      return;
+    }
+    slot.used++;
+    saveSheetState();
+  }
+
+  const castStat = CAST_STAT[currentClass];
+  const char = currentChar;
+  if (!char) return;
+  const spellMod = char.scores[castStat].mod;
+  const saveDC = 8 + char.profBonus + spellMod;
+  const atkBonus = char.profBonus + spellMod;
+  const slotMark = sp.level === 1 ? ' 🔥' : '';
+
+  if (sp.type === 'attack' && sp.dmg) {
+    const d = Math.floor(Math.random() * 20) + 1;
+    const total = d + atkBonus;
+    const crit = d === 20 ? ' 🎯' : d === 1 ? ' 💀' : '';
+    const dmg = rollDiceExpr(sp.dmg);
+    toast(`⚔ ${sp.name}${slotMark}: 🎲 ${d}${fmtMod(atkBonus)}=${total}${crit} · 💥 ${dmg.total}`);
+  } else if (sp.type === 'save' && sp.dmg) {
+    const dmg = rollDiceExpr(sp.dmg);
+    toast(`🌀 ${sp.name}${slotMark}: спас. DC ${saveDC} · 💥 ${dmg.total}`);
+  } else if (sp.type === 'auto' && sp.dmg) {
+    const dmg = rollDiceExpr(sp.dmg);
+    toast(`✨ ${sp.name}${slotMark}: 💥 ${dmg.total}`);
+  } else if (sp.type === 'heal') {
+    const expr = sp.heal + (spellMod >= 0 ? '+' + spellMod : String(spellMod));
+    const heal = rollDiceExpr(expr);
+    toast(`💚 ${sp.name}${slotMark}: +${heal.total} HP`);
+  } else if (sp.type === 'save') {
+    toast(`🌀 ${sp.name}${slotMark}: спас. DC ${saveDC}`);
+  } else {
+    toast(`✨ ${sp.name}${slotMark}`);
+  }
+
+  renderCharacter();
+}
+
+// Универсальный парсер "3d4+3", "1d8-2", "5"
+function rollDiceExpr(expr) {
+  let total = 0;
+  const parts = [];
+  const tokens = String(expr).replace(/\s+/g, '').match(/[+-]?[^+-]+/g) || [];
+  for (const tok of tokens) {
+    const sign = tok.startsWith('-') ? -1 : 1;
+    const body = tok.replace(/^[+-]/, '');
+    const m = body.match(/^(\d+)d(\d+)$/);
+    if (m) {
+      const cnt = +m[1], sides = +m[2];
+      const rolls = [];
+      let sub = 0;
+      for (let i = 0; i < cnt; i++) {
+        const r = Math.floor(Math.random() * sides) + 1;
+        rolls.push(r);
+        sub += r;
+      }
+      parts.push((sign < 0 ? '−' : '+') + '[' + rolls.join('+') + ']');
+      total += sign * sub;
+    } else if (/^\d+$/.test(body)) {
+      parts.push((sign < 0 ? '−' : '+') + body);
+      total += sign * parseInt(body, 10);
+    }
+  }
+  return { total, display: parts.join('').replace(/^\+/, '') + ' = ' + total };
+}
+
+// ===== RECREATE =====
+function recreateCharacter() {
+  if (!confirm('Пересоздать персонажа? Текущий лист, заклинания и броски будут потеряны.')) return;
+  currentClass = null;
+  classConfirmed = false;
+  pendingClass = null;
+  previousClass = null;
+  currentSheetState = null;
+  currentRolls = null;
+  currentChar = null;
+  currentMethod = 'standard';
+  try { localStorage.removeItem('pigSheetState'); } catch(e) {}
+  const nameEl = document.getElementById('charName');
+  if (nameEl) nameEl.value = '';
+  document.querySelectorAll('.method-btn[data-method]').forEach(b => b.classList.toggle('active', b.dataset.method === 'standard'));
+  const rr = document.getElementById('rerollRow');
+  if (rr) rr.style.display = 'none';
+  saveCharState();
+  renderAll();
+  toast('🔄 Персонаж сброшен');
+}
+
 // ===== RENDER ALL =====
 function renderAll() {
-  document.querySelectorAll('.method-btn[data-method]').forEach(b =>
-    b.classList.toggle('active', b.dataset.method === currentMethod));
-  const rr = document.getElementById('rerollRow');
-  if (rr) rr.style.display = currentMethod === 'roll' ? 'block' : 'none';
   renderClassSection();
   renderCharacter();
 }
 
-// ===== PRINT =====
-function buildPrintHTML(char, state) {
-  const c = char.cls;
-  const name = (document.getElementById('charName').value.trim()) || 'Хряк';
-  const S = state;
-  const fmt = fmtMod;
-  const wrapStyle = 'border:1px solid #555; padding:4px 8px; margin-bottom:6px;';
-  const titleStyle = 'font-weight:bold; font-size:10pt; border-bottom:1px solid #999; padding-bottom:2px; margin-bottom:4px;';
-
-  let h = `<div style="font-family: Georgia, 'Times New Roman', serif; color:#000; max-width:190mm; margin:0 auto; font-size:9.5pt; line-height:1.35;">`;
-  h += `<div style="border:2px solid #000; padding:8px 12px; text-align:center; margin-bottom:8px;">
-    <div style="font-size:20pt; font-weight:bold; line-height:1.1;">${escapeHtml(name)}</div>
-    <div style="font-size:10pt; margin-top:3px;">Хряк · ${c.name} · 1 уровень · Нейтральный</div>
-  </div>`;
-
-  h += `<div style="display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin-bottom:8px;">`;
-  ['str','dex','con','int','wis','cha'].forEach(a => {
-    const s = char.scores[a];
-    h += `<div style="border:1px solid #555; padding:4px; text-align:center;">
-      <div style="font-size:7.5pt; font-weight:bold;">${ABIL_SHORT[a]}</div>
-      <div style="font-size:14pt; font-weight:bold; line-height:1;">${s.total}</div>
-      <div style="font-size:9.5pt;">${fmt(s.mod)}</div></div>`;
-  });
-  h += `</div>`;
-
-  h += `<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin-bottom:8px;">`;
-  h += `<div style="border:1.5px solid #b00; padding:4px; text-align:center;">
-    <div style="font-size:7.5pt; font-weight:bold;">ХИТЫ</div>
-    <div style="font-size:14pt; font-weight:bold; color:#b00; line-height:1;">${S.hp} / ${S.maxHp}</div></div>`;
-  h += `<div style="border:1.5px solid #0044aa; padding:4px; text-align:center;">
-    <div style="font-size:7.5pt; font-weight:bold;">КД</div>
-    <div style="font-size:14pt; font-weight:bold; color:#0044aa; line-height:1;">${char.ac}</div></div>`;
-  h += `<div style="border:1px solid #555; padding:4px; text-align:center;">
-    <div style="font-size:7.5pt; font-weight:bold;">ИНИЦ.</div>
-    <div style="font-size:14pt; font-weight:bold; line-height:1;">${fmt(char.initMod)}</div></div>`;
-  h += `<div style="border:1px solid #555; padding:4px; text-align:center;">
-    <div style="font-size:7.5pt; font-weight:bold;">СКОРОСТЬ</div>
-    <div style="font-size:14pt; font-weight:bold; line-height:1;">30</div></div>`;
-  h += `</div>`;
-
-  h += `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;"><div>`;
-  h += `<div style="${wrapStyle}"><div style="${titleStyle}">Спасброски</div>`;
-  ['str','dex','con','int','wis','cha'].forEach(a => {
-    const sv = char.saves[a];
-    h += `<div style="display:flex; justify-content:space-between; font-size:9pt;"><span>${sv.prof ? '● ' : '○ '}${ABIL_NAMES[a]}</span><b>${fmt(sv.mod)}</b></div>`;
-  });
-  h += `</div>`;
-  h += `<div style="${wrapStyle}"><div style="${titleStyle}">Навыки</div>`;
-  char.skills.forEach(sk => {
-    h += `<div style="display:flex; justify-content:space-between; font-size:8.5pt; line-height:1.25;">
-      <span>${sk.prof ? '● ' : '○ '}${sk.name} <small style="color:#444">(${ABIL_SHORT[sk.abil]})</small>${sk.expert ? ' ●●' : ''}</span><b>${fmt(sk.mod)}</b></div>`;
-  });
-  h += `</div>`;
-  h += `<div style="${wrapStyle}"><div style="${titleStyle}">Инвентарь</div>`;
-  if (!S.inventory.length) h += `<div style="font-style:italic; color:#444; font-size:9pt;">Пусто</div>`;
-  else S.inventory.forEach(it => { h += `<div style="font-size:9pt;">• ${escapeHtml(it.name)}${it.qty > 1 ? ' ×' + it.qty : ''}</div>`; });
-  h += `</div></div><div>`;
-
-  h += `<div style="${wrapStyle}"><div style="${titleStyle}">Атаки</div>`;
-  h += `<div style="font-size:9pt;"><b>${c.weapon}:</b> ${fmt(char.weaponBonus)} к атаке, ${char.weaponFull} ${c.weaponType}</div></div>`;
-
-  if (S.resources.length) {
-    h += `<div style="${wrapStyle}"><div style="${titleStyle}">Ресурсы</div>`;
-    S.resources.forEach(r => {
-      const dots = '●'.repeat(r.total - r.used) + '○'.repeat(r.used);
-      h += `<div style="font-size:9pt;">${r.name}: ${dots}</div>`;
-    });
-    h += `</div>`;
-  }
-  if (S.slots.length) {
-    h += `<div style="${wrapStyle}"><div style="${titleStyle}">Ячейки</div>`;
-    S.slots.forEach(s => {
-      const dots = '●'.repeat(s.total - s.used) + '○'.repeat(s.used);
-      h += `<div style="font-size:9pt;">Круг ${s.level}: ${dots}</div>`;
-    });
-    h += `</div>`;
-  }
-
-  h += `<div style="${wrapStyle}"><div style="${titleStyle}">Кошелёк</div>
-    <div style="font-size:10pt;">🪙 <b>${S.wallet.gold}</b> · ⚪ <b>${S.wallet.silver}</b> · 🟤 <b>${S.wallet.copper}</b></div></div>`;
-
-  h += `<div style="${wrapStyle}"><div style="${titleStyle}">Ключевые умения</div>`;
-  h += `<div style="font-size:8.5pt; color:#444; margin-bottom:2px;"><b style="color:#8a5a1a">Железное брюхо:</b> преим. на спас. от ядов/болезней.</div>`;
-  h += `<div style="font-size:8.5pt; color:#444; margin-bottom:2px;"><b style="color:#8a5a1a">Хрячье упрямство:</b> при 0 HP — 1 действие, затем падаешь. 1/долг.</div>`;
-  h += `<div style="font-size:8.5pt; color:#444; margin-bottom:2px;"><b style="color:#8a5a1a">Норьё:</b> копаешь мягкий грунт 5 фт/ход.</div>`;
-  c.features.forEach(f => {
-    h += `<div style="font-size:8.5pt; color:#444; margin-bottom:2px;"><b style="color:#8a5a1a">${f.name}:</b> ${f.desc}</div>`;
-  });
-  h += `</div></div></div>`;
-
-  h += `<div style="margin-top:8px; padding-top:6px; border-top:1px solid #ccc; font-size:7.5pt; color:#666; text-align:center;">
-    Свинская мафия · ${c.name} · ${name} · ${new Date().toLocaleDateString('ru-RU')}
-  </div></div>`;
-  return h;
-}
-
-function printChar() {
-  if (!currentChar || !currentSheetState) { toast('Сначала выбери класс'); return; }
-  const printEl = document.getElementById('printSheet');
-  if (!printEl) return;
-  printEl.innerHTML = buildPrintHTML(currentChar, currentSheetState);
-  setTimeout(() => { try { window.print(); } catch(e) { toast('Не удалось открыть печать'); } }, 60);
-}
-
-// ===== SHARE / COPY =====
-function formatCharAsText() {
-  if (!currentChar || !currentSheetState) return '';
-  const char = currentChar, S = currentSheetState;
-  const name = (document.getElementById('charName').value.trim()) || 'Хряк';
-  const c = char.cls;
-  const lines = [];
-  lines.push(`🐷 ${name}`);
-  lines.push(`Хряк · ${c.name} · 1 уровень`);
-  lines.push('');
-  lines.push('— ХАРАКТЕРИСТИКИ —');
-  ['str','dex','con','int','wis','cha'].forEach(a => {
-    const s = char.scores[a];
-    lines.push(`${ABIL_NAMES[a]}: ${s.total} (${fmtMod(s.mod)})`);
-  });
-  lines.push('');
-  lines.push('— БОЙ —');
-  lines.push(`HP: ${S.hp}/${S.maxHp}`);
-  lines.push(`AC: ${char.ac}`);
-  lines.push(`Инициатива: ${fmtMod(char.initMod)}`);
-  lines.push(`Пассивное Восприятие: ${char.passivePerception}`);
-  lines.push('');
-  lines.push('— АТАКА —');
-  lines.push(`${c.weapon}: ${fmtMod(char.weaponBonus)}, ${char.weaponFull}`);
-  lines.push('');
-  if (S.slots.length) {
-    lines.push('— ЯЧЕЙКИ —');
-    S.slots.forEach(s => lines.push(`Круг ${s.level}: ${'●'.repeat(s.total - s.used)}${'○'.repeat(s.used)}`));
-    lines.push('');
-  }
-  if (S.resources.length) {
-    lines.push('— РЕСУРСЫ —');
-    S.resources.forEach(r => lines.push(`${r.name}: ${'●'.repeat(r.total - r.used)}${'○'.repeat(r.used)}`));
-    lines.push('');
-  }
-  lines.push('— ИНВЕНТАРЬ —');
-  S.inventory.forEach(it => lines.push(`• ${it.name}${it.qty > 1 ? ' ×' + it.qty : ''}`));
-  lines.push('');
-  lines.push('— КОШЕЛЁК —');
-  lines.push(`🪙 ${S.wallet.gold} · ⚪ ${S.wallet.silver} · 🟤 ${S.wallet.copper}`);
-  return lines.join('\n');
-}
-
-async function copyChar() {
-  if (!currentChar) { toast('Сначала выбери класс'); return; }
-  copyText(formatCharAsText());
-}
-function copyText(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => toast('Скопировано ✓'), () => fallbackCopy(text));
-  } else fallbackCopy(text);
-}
-function fallbackCopy(text) {
-  const ta = document.createElement('textarea');
-  ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
-  document.body.appendChild(ta); ta.select();
-  try { document.execCommand('copy'); toast('Скопировано ✓'); } catch(e) { toast('Не удалось'); }
-  document.body.removeChild(ta);
-}
-function toast(msg) {
-  document.querySelectorAll('.toast').forEach(t => t.remove());
-  const t = document.createElement('div');
-  t.className = 'toast';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => { t.style.transition = 'opacity 0.3s'; t.style.opacity = '0'; }, 1800);
-  setTimeout(() => t.remove(), 2200);
-}
-
-// ===== SHARE LINK =====
-function encodeState(obj) {
-  const json = JSON.stringify(obj);
-  return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-function decodeState(str) {
-  try {
-    str = str.replace(/-/g, '+').replace(/_/g, '/');
-    while (str.length % 4) str += '=';
-    return JSON.parse(decodeURIComponent(escape(atob(str))));
-  } catch(e) { return null; }
-}
-function getShareBase() {
-  if (location.protocol === 'file:') {
-    return location.href.split('#')[0].replace(/gm\.html.*$/, 'index.html');
-  }
-  const url = new URL(location.href);
-  url.hash = '';
-  url.search = '';
-  const parts = url.pathname.split('/');
-  const last = parts[parts.length - 1];
-  if (!last || !last.includes('.')) parts.push('index.html');
-  else parts[parts.length - 1] = 'index.html';
-  url.pathname = parts.join('/');
-  return url.toString();
-}
-function buildShareLink() {
-  if (!currentClass || !currentSheetState) { toast('Сначала выбери класс'); return ''; }
-  const payload = {
-    n: document.getElementById('charName').value.trim(),
-    m: currentMethod,
-    c: currentClass,
-    r: currentRolls,
-    s: currentSheetState
-  };
-  return getShareBase() + '#sheet=' + encodeState(payload);
-}
-async function copyShareLink() {
-  const url = buildShareLink();
-  if (!url) return;
-  if (url.length > 8000) { toast('Лист слишком большой для ссылки'); return; }
-  try {
-    if (navigator.share) await navigator.share({ title: 'Хряк — лист', url });
-    else copyText(url);
-  } catch(e) { copyText(url); }
-}
-function applyStateFromHash() {
-  const m = location.hash.match(/^#sheet=(.+)$/);
-  if (!m) return false;
-  const data = decodeState(m[1]);
-  if (!data || !data.c || !CLASSES[data.c]) return false;
-
-  currentClass = data.c;
-  currentMethod = data.m || 'standard';
-  currentRolls = data.r || null;
-  classConfirmed = true;
-  pendingClass = null;
-  previousClass = null;
-  if (data.n) {
-    const nameEl = document.getElementById('charName');
-    if (nameEl) nameEl.value = data.n;
-  }
-  const char = generateCharacter(currentClass, currentMethod);
-  if (data.s && data.s.classKey === currentClass) currentSheetState = data.s;
-  else currentSheetState = buildSheetState(char, currentClass);
-  history.replaceState(null, '', location.pathname);
-  toast('Лист загружен из ссылки');
-  return true;
-}
-
-// ===== PERSIST CHARACTER =====
-function saveCharState() {
-  try {
-    localStorage.setItem('pigCharState', JSON.stringify({
-      method: currentMethod, cls: currentClass, rolls: currentRolls,
-      name: document.getElementById('charName').value,
-      confirmed: classConfirmed
-    }));
-  } catch(e) {}
-}
-function restoreCharState() {
-  try {
-    const s = localStorage.getItem('pigCharState');
-    if (!s) return;
-    const st = JSON.parse(s);
-    const nameEl = document.getElementById('charName');
-    if (st.name && nameEl) nameEl.value = st.name;
-    if (st.method) currentMethod = st.method;
-    if (st.rolls) currentRolls = st.rolls;
-    if (st.cls && CLASSES[st.cls]) {
-      currentClass = st.cls;
-      classConfirmed = st.confirmed !== false;
-    }
-  } catch(e) {}
-}
-
 // ===== INIT =====
-let hashApplied = applyStateFromHash();
-if (!hashApplied) restoreCharState();
-
-if (isGM) {
-  renderEnemyGrid();
-  loadInit();
-  updateTimerDisplay();
+function initApp() {
   restoreChecks();
-  const savedTab = (() => { try { return localStorage.getItem('pigTab'); } catch(e) { return null; } })();
-  if (savedTab && savedTab !== 'plot') {
-    const names = ['plot','scenes','enemies','npc','players','tools'];
-    const idx = names.indexOf(savedTab);
-    if (idx >= 0) {
-      const btns = document.querySelectorAll('nav button');
-      showTab(savedTab, btns[idx]);
+
+  if (isGM) {
+    renderEnemyGrid();
+    loadInit();
+    updateTimerDisplay();
+    const savedTab = localStorage.getItem('pigTab');
+    if (savedTab) {
+      const tabBtn = document.querySelector(`nav button[onclick*="'${savedTab}'"]`);
+      if (tabBtn) showTab(savedTab, tabBtn);
     }
   }
-  const initInp = document.getElementById('initName');
-  if (initInp) initInp.addEventListener('keydown', e => { if (e.key === 'Enter') addInit(); });
-}
 
-renderAll();
+  // Restore character
+  const saved = loadCharState();
+  if (saved) {
+    currentMethod = saved.currentMethod || 'standard';
+    currentRolls = saved.currentRolls || null;
+    const nameEl = document.getElementById('charName');
+    if (nameEl && saved.name) nameEl.value = saved.name;
+    document.querySelectorAll('.method-btn[data-method]').forEach(b => b.classList.toggle('active', b.dataset.method === currentMethod));
+    const rr = document.getElementById('rerollRow');
+    if (rr) rr.style.display = currentMethod === 'roll' ? 'block' : 'none';
+    if (saved.classConfirmed && saved.currentClass && CLASSES[saved.currentClass]) {
+      currentClass = saved.currentClass;
+      classConfirmed = true;
+    }
+  }
 
-if (classConfirmed) {
-  const setup = document.getElementById('setupDetails');
-  if (setup) setup.removeAttribute('open');
-}
+  renderAll();
 
-const charNameEl = document.getElementById('charName');
-if (charNameEl) {
-  charNameEl.addEventListener('input', () => {
+  // Name live update
+  const nameEl = document.getElementById('charName');
+  if (nameEl) nameEl.addEventListener('input', () => {
     saveCharState();
     if (classConfirmed) renderCharacter();
   });
 }
+
+document.addEventListener('DOMContentLoaded', initApp);

@@ -225,8 +225,7 @@
     <button class="method-btn" style="width:100%" onclick="rerollStats()">🎲 Перебросить</button>
   </div>
 
-  <div class="field-label">Класс</div>
-  <div class="class-grid" id="classGrid"></div>
+  <div id="classSection"></div>  <!-- ← НОВОЕ: заменяет field-label + class-grid -->
 
   <div class="char-sheet" id="charSheet">
     <div class="empty-sheet">Выбери класс — персонаж сгенерируется автоматически</div>
@@ -306,6 +305,7 @@
 </div>
 
 <script src="data.js"></script>
+<script src="spells.js"></script>  <!-- ← НОВОЕ -->
 <script src="app.js"></script>
 </body>
 </html>
