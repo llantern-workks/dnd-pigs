@@ -37,7 +37,7 @@ function restoreChecks() {
   });
 }
 
-// ===== ENEMIES (GM only) =====
+// ===== ENEMIES =====
 function renderEnemyGrid() {
   const grid = document.getElementById('enemyGrid');
   if (!grid) return;
@@ -56,17 +56,35 @@ function openEnemy(id) {
   const e = ENEMIES[id];
   const modal = document.getElementById('modalBackdrop');
   if (!e || !modal) return;
-  const count = e.count ? ` ×${e.count}` : '';
-  let html = `<div class="sb-title">${e.name}${count}</div>
-    <div class="sb-badges"><span class="sb-badge hp">HP ${e.hp}</span><span class="sb-badge ac">AC ${e.ac}</span></div>`;
-  if (e.attacks) e.attacks.forEach(a => {
-    html += `<div class="sb-attack"><div class="sb-atk-name">${a.name}</div><div class="sb-atk-math">${a.bonus} · ${a.dmg}</div></div>`;
-  });
+
+  let html = `<div class="sb-header">
+    <div class="sb-name">${e.name}</div>
+    ${e.count ? `<div class="sb-count">×${e.count}</div>` : ''}
+  </div>`;
+
+  html += `<div class="sb-stats">
+    <div class="sb-stat hp"><div class="sb-stat-label">Хиты</div><div class="sb-stat-val">${e.hp}</div></div>
+    <div class="sb-stat ac"><div class="sb-stat-label">КД</div><div class="sb-stat-val">${e.ac}</div></div>
+  </div>`;
+
+  if (e.attacks && e.attacks.length) {
+    html += '<div class="sb-section"><div class="sb-section-title">Атаки</div>';
+    e.attacks.forEach(a => {
+      const bonus = parseInt(a.bonus, 10) || 0;
+      html += `<div class="sb-attack" onclick="rollAttack(${bonus}, '${a.name.replace(/'/g, "\\'")}')">
+        <div class="sb-atk-name">${a.name}</div>
+        <div class="sb-atk-math">${a.bonus} · ${a.dmg}</div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+
   if (e.traits && e.traits.length) {
-    html += '<div class="sb-traits">';
+    html += '<div class="sb-section"><div class="sb-section-title">Черты</div>';
     e.traits.forEach(t => { html += `<div class="sb-trait">${t}</div>`; });
     html += '</div>';
   }
+
   document.getElementById('modalContent').innerHTML = html;
   modal.classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -103,6 +121,38 @@ function rollAdv(mode) {
   el.querySelector('.small').textContent = (mode === 1 ? 'преимущество' : 'помеха') + ' · ' + a + ' / ' + b;
 }
 
+// ===== CLICKABLE ROLLS (from sheet) =====
+function rollCheck(mod, label) {
+  mod = parseInt(mod, 10) || 0;
+  const d = Math.floor(Math.random() * 20) + 1;
+  const total = d + mod;
+  const crit = d === 20 ? ' · 🎯 КРИТ!' : d === 1 ? ' · 💀 ПРОВАЛ' : '';
+  toast(`${label}: 🎲 ${d}${mod >= 0 ? '+' : ''}${mod} = ${total}${crit}`);
+}
+function rollAttack(bonus, name) {
+  bonus = parseInt(bonus, 10) || 0;
+  const d = Math.floor(Math.random() * 20) + 1;
+  const total = d + bonus;
+  const crit = d === 20 ? ' · 🎯 КРИТ!' : d === 1 ? ' · 💀 ПРОВАЛ' : '';
+  toast(`⚔ ${name}: 🎲 ${d}${bonus >= 0 ? '+' : ''}${bonus} = ${total}${crit}`);
+}
+function rollDamage(diceStr, name) {
+  const m = String(diceStr).match(/^(\d+)d(\d+)([+-]\d+)?$/);
+  if (!m) { toast('Не могу разобрать: ' + diceStr); return; }
+  const count = parseInt(m[1], 10);
+  const sides = parseInt(m[2], 10);
+  const bonus = m[3] ? parseInt(m[3], 10) : 0;
+  let total = bonus;
+  const parts = [];
+  for (let i = 0; i < count; i++) {
+    const r = Math.floor(Math.random() * sides) + 1;
+    parts.push(r);
+    total += r;
+  }
+  const bonusStr = bonus !== 0 ? (bonus > 0 ? '+' + bonus : bonus) : '';
+  toast(`💥 ${name}: [${parts.join('+')}]${bonusStr} = ${total}`);
+}
+
 // ===== INITIATIVE (GM only) =====
 let initiative = [], turnIndex = 0;
 function loadInit() { try { const s = localStorage.getItem('pigInit'); if (s) initiative = JSON.parse(s); } catch(e) {} renderInit(); }
@@ -114,7 +164,7 @@ function addInit() {
   if (!raw) return;
   const m = raw.match(/^(.*?)[\s,]*(-?\d+)$/);
   let name, init;
-  if (m) { name = m[1].trim(); init = parseInt(m[2]); }
+  if (m) { name = m[1].trim(); init = parseInt(m[2], 10); }
   else { name = raw; init = Math.floor(Math.random() * 20) + 1; }
   initiative.push({ name, init, hp: 10, maxHp: 10, id: Date.now() + Math.random() });
   initiative.sort((a, b) => b.init - a.init);
@@ -281,7 +331,7 @@ function initResources(classKey, char) {
   if (classKey === 'bard') r.push({ name: 'Вдохновение', total: Math.max(1, char.scores.cha.mod), used: 0, reset: 'long' });
   if (classKey === 'fighter') r.push({ name: 'Второе дыхание', total: 1, used: 0, reset: 'short' });
   if (classKey === 'paladin') r.push({ name: 'Божественное чувство', total: Math.max(1, 1 + char.scores.cha.mod), used: 0, reset: 'long' });
-  if (classKey === 'wizard') r.push({ name: 'Восст. магии', total: 1, used: 0, reset: 'long' });
+  if (classKey === 'wizard') r.push({ name: 'Вост. магии', total: 1, used: 0, reset: 'long' });
   return r;
 }
 function buildSheetState(char, classKey) {
@@ -291,7 +341,8 @@ function buildSheetState(char, classKey) {
     slots: initSlots(classKey),
     resources: initResources(classKey, char),
     inventory: char.cls.equipment.split(',').map(s => ({ name: s.trim(), qty: 1 })),
-    wallet: { gold: 50, silver: 0, copper: 0 }
+    wallet: { gold: 50, silver: 0, copper: 0 },
+    panels: {}
   };
 }
 function saveSheetState() {
@@ -308,11 +359,6 @@ function changeHp(d) {
   currentSheetState.hp = Math.max(0, Math.min(currentSheetState.maxHp, currentSheetState.hp + d));
   saveSheetState(); renderCharacter();
 }
-function changeTempHp(d) {
-  if (!currentSheetState) return;
-  currentSheetState.tempHp = Math.max(0, currentSheetState.tempHp + d);
-  saveSheetState(); renderCharacter();
-}
 function toggleSlot(si, di) {
   if (!currentSheetState) return;
   const s = currentSheetState.slots[si];
@@ -326,6 +372,18 @@ function toggleResource(ri, di) {
   if (di < r.used) r.used = di;
   else r.used = Math.min(r.total, di + 1);
   saveSheetState(); renderCharacter();
+}
+function togglePanel(el) {
+  const panel = el.closest('.cs-collapsible');
+  if (!panel) return;
+  const key = panel.dataset.panelKey;
+  const isOpen = panel.dataset.open !== 'false';
+  panel.dataset.open = isOpen ? 'false' : 'true';
+  if (currentSheetState && key) {
+    if (!currentSheetState.panels) currentSheetState.panels = {};
+    currentSheetState.panels[key] = !isOpen;
+    saveSheetState();
+  }
 }
 function addItem() {
   const name = prompt('Название предмета:');
@@ -353,7 +411,7 @@ function editWallet(coin) {
   if (!currentSheetState) return;
   const v = prompt('Сколько ' + (coin === 'gold' ? 'золотых' : coin === 'silver' ? 'серебряных' : 'медных') + '?', currentSheetState.wallet[coin]);
   if (v === null) return;
-  const n = parseInt(v);
+  const n = parseInt(v, 10);
   if (isNaN(n) || n < 0) return;
   currentSheetState.wallet[coin] = n;
   saveSheetState(); renderCharacter();
@@ -386,6 +444,12 @@ function resetSheet() {
 }
 
 // ===== RENDER CHARACTER =====
+function panelOpen(key, def) {
+  if (!currentSheetState || !currentSheetState.panels) return def;
+  const v = currentSheetState.panels[key];
+  return v === undefined ? def : v;
+}
+
 function renderCharacter() {
   const sheet = document.getElementById('charSheet');
   if (!sheet) return;
@@ -410,18 +474,52 @@ function renderCharacter() {
   const name = (nameEl && nameEl.value.trim()) || 'Хряк';
   const c = char.cls;
   const S = currentSheetState;
+  const esc = escapeHtml;
 
   let html = '<div class="cs">';
 
+  // HEADER
   html += `<div class="cs-header">
-    <div class="cs-name">${escapeHtml(name)}</div>
+    <div class="cs-name">${esc(name)}</div>
     <div class="cs-meta">Хряк · <b>${c.name}</b> · 1 уровень · Нейтральный</div>
   </div>`;
 
+  // COMBAT BAR
+  const hpClass = S.hp <= S.maxHp / 3 ? 'hp-current low' : 'hp-current';
+  html += '<div class="cs-combat-bar">';
+  html += `<div class="cs-combat-box">
+    <div class="cs-combat-label">❤ Хиты</div>
+    <div class="hp-tracker">
+      <button onclick="changeHp(-1)">−</button>
+      <div class="hp-display"><span class="${hpClass}">${S.hp}</span><span class="hp-max">/${S.maxHp}</span></div>
+      <button onclick="changeHp(1)">+</button>
+    </div>
+    ${S.tempHp > 0 ? `<div class="temp-hp">+${S.tempHp} временных</div>` : ''}
+  </div>`;
+  html += `<div class="cs-combat-box">
+    <div class="cs-combat-label">🛡 КД</div>
+    <div class="cs-combat-val ac">${char.ac}</div>
+    <div class="cs-combat-note">${c.acNote}</div>
+  </div>`;
+  html += '</div>';
+
+  // QUICK STRIP
+  html += '<div class="cs-quick">';
+  html += `<div class="cs-quick-box" onclick="rollCheck(${char.initMod}, 'Инициатива')">
+    <div class="cs-quick-label">Инициатива</div><div class="cs-quick-val">${fmtMod(char.initMod)}</div></div>`;
+  html += `<div class="cs-quick-box">
+    <div class="cs-quick-label">Скорость</div><div class="cs-quick-val">30 фт</div></div>`;
+  html += `<div class="cs-quick-box">
+    <div class="cs-quick-label">Проф.</div><div class="cs-quick-val">+${char.profBonus}</div></div>`;
+  html += `<div class="cs-quick-box">
+    <div class="cs-quick-label">Пасс.воспр.</div><div class="cs-quick-val">${char.passivePerception}</div></div>`;
+  html += '</div>';
+
+  // ABILITIES
   html += '<div class="cs-abilities">';
   ['str','dex','con','int','wis','cha'].forEach(a => {
     const s = char.scores[a];
-    html += `<div class="cs-ability">
+    html += `<div class="cs-ability" onclick="rollCheck(${s.mod}, '${ABIL_NAMES[a]}')">
       <div class="cs-ability-name">${ABIL_SHORT[a]}</div>
       <div class="cs-ability-val">${s.total}</div>
       <div class="cs-ability-mod">${fmtMod(s.mod)}</div>
@@ -429,118 +527,112 @@ function renderCharacter() {
   });
   html += '</div>';
 
-  const hpClass = S.hp <= S.maxHp / 3 ? 'hp-current low' : 'hp-current';
-  html += '<div class="cs-combat">';
-  html += `<div class="cs-combat-box">
-    <div class="cs-combat-label">Хиты</div>
-    <div class="hp-tracker">
-      <button onclick="changeHp(-1)">−</button>
-      <div class="hp-display"><span class="${hpClass}">${S.hp}</span><span class="hp-max">/${S.maxHp}</span></div>
-      <button onclick="changeHp(1)">+</button>
-    </div>
-    ${S.tempHp > 0 ? `<div class="temp-hp">+${S.tempHp} временных</div>` : ''}
-    <div class="cs-combat-note">${c.hitDie} + Тел ${fmtMod(char.scores.con.mod)}</div>
-  </div>`;
-  html += `<div class="cs-combat-box">
-    <div class="cs-combat-label">Класс доспеха</div>
-    <div class="cs-combat-val ac">${char.ac}</div>
-    <div class="cs-combat-note">${c.acNote}</div>
-  </div>`;
-  html += '</div>';
-
-  html += '<div class="cs-quick">';
-  html += `<div class="cs-quick-box"><div class="cs-quick-label">Инициатива</div><div class="cs-quick-val">${fmtMod(char.initMod)}</div></div>`;
-  html += `<div class="cs-quick-box"><div class="cs-quick-label">Скорость</div><div class="cs-quick-val">30 фт</div></div>`;
-  html += `<div class="cs-quick-box"><div class="cs-quick-label">Проф.</div><div class="cs-quick-val">+${char.profBonus}</div></div>`;
-  html += `<div class="cs-quick-box"><div class="cs-quick-label">Пасс.воспр.</div><div class="cs-quick-val">${char.passivePerception}</div></div>`;
-  html += '</div>';
-
-  html += '<div class="cs-body">';
-  html += '<div class="cs-col">';
-
-  html += '<div class="cs-panel"><div class="cs-panel-title">Спасброски</div><div class="cs-panel-body">';
-  ['str','dex','con','int','wis','cha'].forEach(a => {
-    const sv = char.saves[a];
-    const dot = sv.prof ? '<span class="dot">●</span>' : '<span class="spacer-dot">●</span>';
-    html += `<div class="cs-row"><span class="cs-row-name">${dot}${ABIL_NAMES[a]}</span><span class="cs-row-val ${sv.prof?'prof':''}">${fmtMod(sv.mod)}</span></div>`;
-  });
-  html += '</div></div>';
-
-  html += '<div class="cs-panel"><div class="cs-panel-title">Навыки</div><div class="cs-panel-body">';
-  char.skills.forEach(sk => {
-    const dot = sk.prof ? '<span class="dot">●</span>' : '<span class="spacer-dot">●</span>';
-    const expertMark = sk.expert ? ' ●●' : '';
-    html += `<div class="cs-row">
-      <span class="cs-row-name">${dot}${sk.name}${expertMark ? `<span style="color:var(--green);font-size:11px">${expertMark}</span>` : ''} <span class="cs-row-abil">${ABIL_SHORT[sk.abil]}</span></span>
-      <span class="cs-row-val ${sk.prof?'prof':''}">${fmtMod(sk.mod)}</span>
-    </div>`;
-  });
-  html += '</div></div>';
-
-  html += '<div class="cs-panel"><div class="cs-panel-title">Инвентарь <button class="mini-btn" onclick="addItem()" title="Добавить">+</button></div><div class="cs-panel-body">';
-  if (!S.inventory.length) {
-    html += '<div class="cs-line" style="font-style:italic;">Пусто</div>';
-  } else {
-    S.inventory.forEach((it, i) => {
-      html += `<div class="inv-item">
-        <span class="inv-name">${escapeHtml(it.name)}</span>
-        <button class="mini-x" onclick="editQty(${i}, -1)" title="Уменьшить">−</button>
-        <span class="inv-qty">×${it.qty}</span>
-        <button class="mini-x" onclick="editQty(${i}, 1)" title="Увеличить">+</button>
-        <button class="mini-x" onclick="removeItem(${i})" title="Убрать" style="margin-left:4px;">×</button>
-      </div>`;
-    });
-  }
-  html += '</div></div>';
-
-  html += '</div>'; // end left col
-
-  html += '<div class="cs-col">';
-
-  html += '<div class="cs-panel"><div class="cs-panel-title">Атаки</div><div class="cs-panel-body">';
+  // ATTACKS (always visible)
+  html += '<div class="cs-panel"><div class="cs-panel-title">⚔ Атаки</div><div class="cs-panel-body">';
   html += `<div class="cs-attack-row">
-    <div class="atk-name">${c.weapon}</div>
-    <div class="atk-meta"><b>${fmtMod(char.weaponBonus)}</b> к атаке · <b>${char.weaponFull}</b> ${c.weaponType}</div>
+    <div class="atk-main">
+      <div class="atk-name">${c.weapon}</div>
+      <div class="atk-meta">${char.weaponFull} · ${c.weaponType}</div>
+    </div>
+    <div class="atk-actions">
+      <button class="atk-btn" onclick="rollAttack(${char.weaponBonus}, '${c.weapon}')">🎲 ${fmtMod(char.weaponBonus)}</button>
+      <button class="atk-btn dmg" onclick="rollDamage('${char.weaponFull}', '${c.weapon}')">💥</button>
+    </div>
   </div>`;
   html += '</div></div>';
 
+  // SPELL SLOTS (visible if any)
   if (S.slots.length) {
-    html += '<div class="cs-panel"><div class="cs-panel-title">Ячейки заклинаний</div><div class="cs-panel-body">';
+    html += '<div class="cs-panel"><div class="cs-panel-title">✨ Ячейки заклинаний</div><div class="cs-panel-body">';
     S.slots.forEach((s, si) => {
       let dots = '';
       for (let i = 0; i < s.total; i++) {
         const used = i < s.used ? ' used' : '';
         const shortCls = s.reset === 'short' && !used ? ' res-short' : '';
-        dots += `<button class="slot-dot${used}${shortCls}" onclick="toggleSlot(${si}, ${i})" title="${used?'Использована':'Доступна'}"></button>`;
+        dots += `<button class="slot-dot${used}${shortCls}" onclick="toggleSlot(${si}, ${i})"></button>`;
       }
-      html += `<div class="slot-row"><span>Круг ${s.level}</span><div class="slot-dots">${dots}</div></div>`;
+      html += `<div class="slot-row"><span>Круг ${s.level} <small style="color:var(--text-dim);font-size:10px;">(${s.reset==='short'?'кор.':'долг.'})</small></span><div class="slot-dots">${dots}</div></div>`;
     });
     html += '</div></div>';
   }
 
+  // RESOURCES (visible if any)
   if (S.resources.length) {
-    html += '<div class="cs-panel"><div class="cs-panel-title">Ресурсы</div><div class="cs-panel-body">';
+    html += '<div class="cs-panel"><div class="cs-panel-title">🔥 Ресурсы</div><div class="cs-panel-body">';
     S.resources.forEach((r, ri) => {
       let dots = '';
       for (let i = 0; i < r.total; i++) {
         const used = i < r.used ? ' used' : '';
-        dots += `<button class="slot-dot${used}" onclick="toggleResource(${ri}, ${i})" title="${r.name}"></button>`;
+        dots += `<button class="slot-dot${used}" onclick="toggleResource(${ri}, ${i})"></button>`;
       }
       html += `<div class="slot-row"><span>${r.name} <small style="color:var(--text-dim);font-size:10px;">(${r.reset==='short'?'кор.':'долг.'})</small></span><div class="slot-dots">${dots}</div></div>`;
     });
     html += '</div></div>';
   }
 
-  html += '<div class="cs-panel"><div class="cs-panel-title">Умения и черты</div><div class="cs-panel-body">';
-  html += `<div class="cs-feature"><div class="feat-name">Железное брюхо</div><div class="feat-desc">Преимущество на спасброски от ядов и болезней.</div></div>`;
-  html += `<div class="cs-feature"><div class="feat-name">Хрячье упрямство</div><div class="feat-desc">При 0 HP (если не убит сразу) реакцией встаёшь на колено. В следующий ход — одно действие, затем падаешь. 1 раз до долгого отдыха.</div></div>`;
-  html += `<div class="cs-feature"><div class="feat-name">Норьё</div><div class="feat-desc">Копаешь мягкий грунт со скоростью 5 футов за ход. Руками.</div></div>`;
-  c.features.forEach(f => {
-    html += `<div class="cs-feature"><div class="feat-name">${f.name}</div><div class="feat-desc">${f.desc}</div></div>`;
+  // SAVES (collapsible, closed)
+  const savesOpen = panelOpen('saves', false);
+  html += `<div class="cs-panel cs-collapsible" data-panel-key="saves" data-open="${savesOpen}">
+    <div class="cs-panel-title" onclick="togglePanel(this)">
+      <span>🛡 Спасброски</span><span class="cs-toggle">▾</span>
+    </div><div class="cs-panel-body">`;
+  ['str','dex','con','int','wis','cha'].forEach(a => {
+    const sv = char.saves[a];
+    const dot = sv.prof ? '<span class="dot">●</span>' : '<span class="spacer-dot">●</span>';
+    html += `<div class="cs-row cs-row-clickable" onclick="rollCheck(${sv.mod}, 'Спас. ${ABIL_NAMES[a]}')">
+      <span class="cs-row-name">${dot}${ABIL_NAMES[a]}</span>
+      <span class="cs-row-val ${sv.prof?'prof':''}">${fmtMod(sv.mod)}</span>
+    </div>`;
   });
   html += '</div></div>';
 
-  html += '<div class="cs-panel"><div class="cs-panel-title">Кошелёк</div><div class="cs-panel-body">';
+  // SKILLS (collapsible, closed)
+  const skillsOpen = panelOpen('skills', false);
+  html += `<div class="cs-panel cs-collapsible" data-panel-key="skills" data-open="${skillsOpen}">
+    <div class="cs-panel-title" onclick="togglePanel(this)">
+      <span>📚 Навыки</span><span class="cs-toggle">▾</span>
+    </div><div class="cs-panel-body">`;
+  char.skills.forEach(sk => {
+    const dot = sk.prof ? '<span class="dot">●</span>' : '<span class="spacer-dot">●</span>';
+    const expertMark = sk.expert ? ' ●●' : '';
+    html += `<div class="cs-row cs-row-clickable" onclick="rollCheck(${sk.mod}, '${sk.name}')">
+      <span class="cs-row-name">${dot}${esc(sk.name)}${expertMark ? `<span style="color:var(--green);font-size:11px">${expertMark}</span>` : ''} <span class="cs-row-abil">${ABIL_SHORT[sk.abil]}</span></span>
+      <span class="cs-row-val ${sk.prof?'prof':''}">${fmtMod(sk.mod)}</span>
+    </div>`;
+  });
+  html += '</div></div>';
+
+  // INVENTORY (collapsible, open)
+  const invOpen = panelOpen('inventory', true);
+  html += `<div class="cs-panel cs-collapsible" data-panel-key="inventory" data-open="${invOpen}">
+    <div class="cs-panel-title" onclick="togglePanel(this)">
+      <span>🎒 Инвентарь</span>
+      <span style="display:flex; gap:6px; align-items:center;">
+        <button class="mini-btn" onclick="event.stopPropagation(); addItem()" title="Добавить">+</button>
+        <span class="cs-toggle">▾</span>
+      </span>
+    </div><div class="cs-panel-body">`;
+  if (!S.inventory.length) {
+    html += '<div class="cs-line" style="font-style:italic;">Пусто</div>';
+  } else {
+    S.inventory.forEach((it, i) => {
+      html += `<div class="inv-item">
+        <span class="inv-name">${esc(it.name)}</span>
+        <button class="mini-x" onclick="editQty(${i}, -1)">−</button>
+        <span class="inv-qty">×${it.qty}</span>
+        <button class="mini-x" onclick="editQty(${i}, 1)">+</button>
+        <button class="mini-x" onclick="removeItem(${i})" style="margin-left:4px;">×</button>
+      </div>`;
+    });
+  }
+  html += '</div></div>';
+
+  // WALLET (collapsible, open)
+  const walletOpen = panelOpen('wallet', true);
+  html += `<div class="cs-panel cs-collapsible" data-panel-key="wallet" data-open="${walletOpen}">
+    <div class="cs-panel-title" onclick="togglePanel(this)">
+      <span>💰 Кошелёк</span><span class="cs-toggle">▾</span>
+    </div><div class="cs-panel-body">`;
   const coins = [
     { key: 'gold', label: '🪙 Золото' },
     { key: 'silver', label: '⚪ Серебро' },
@@ -550,30 +642,48 @@ function renderCharacter() {
     html += `<div class="wallet-row">
       <span class="wallet-label">${coin.label}</span>
       <div class="wallet-ctrl">
-        <button onclick="changeWallet('${coin.key}', -1)">−</button>
-        <span class="wallet-val" onclick="editWallet('${coin.key}')" title="Нажми чтобы ввести">${S.wallet[coin.key]}</span>
-        <button onclick="changeWallet('${coin.key}', 1)">+</button>
+        <button onclick="event.stopPropagation(); changeWallet('${coin.key}', -1)">−</button>
+        <span class="wallet-val" onclick="event.stopPropagation(); editWallet('${coin.key}')">${S.wallet[coin.key]}</span>
+        <button onclick="event.stopPropagation(); changeWallet('${coin.key}', 1)">+</button>
       </div>
     </div>`;
   });
   html += '</div></div>';
 
-  html += '<div class="cs-panel"><div class="cs-panel-title">Владения и языки</div><div class="cs-panel-body">';
-  html += `<div class="cs-line"><b>Доспехи:</b> ${c.armor}</div>`;
-  html += `<div class="cs-line"><b>Оружие:</b> ${c.weapons}</div>`;
-  html += `<div class="cs-line"><b>Инструменты:</b> ${c.tools}</div>`;
+  // FEATURES (collapsible, closed)
+  const featsOpen = panelOpen('features', false);
+  html += `<div class="cs-panel cs-collapsible" data-panel-key="features" data-open="${featsOpen}">
+    <div class="cs-panel-title" onclick="togglePanel(this)">
+      <span>🌟 Умения и черты</span><span class="cs-toggle">▾</span>
+    </div><div class="cs-panel-body">`;
+  html += `<div class="cs-feature"><div class="feat-name">Железное брюхо</div><div class="feat-desc">Преимущество на спасброски от ядов и болезней.</div></div>`;
+  html += `<div class="cs-feature"><div class="feat-name">Хрячье упрямство</div><div class="feat-desc">При 0 HP (если не убит сразу) реакцией встаёшь на колено. В следующий ход — одно действие, затем падаешь. 1/долг.</div></div>`;
+  html += `<div class="cs-feature"><div class="feat-name">Норьё</div><div class="feat-desc">Копаешь мягкий грунт 5 фт/ход. Руками.</div></div>`;
+  c.features.forEach(f => {
+    html += `<div class="cs-feature"><div class="feat-name">${esc(f.name)}</div><div class="feat-desc">${esc(f.desc)}</div></div>`;
+  });
+  html += '</div></div>';
+
+  // PROFICIENCIES (collapsible, closed)
+  const profOpen = panelOpen('profs', false);
+  html += `<div class="cs-panel cs-collapsible" data-panel-key="profs" data-open="${profOpen}">
+    <div class="cs-panel-title" onclick="togglePanel(this)">
+      <span>📖 Владения и языки</span><span class="cs-toggle">▾</span>
+    </div><div class="cs-panel-body">`;
+  html += `<div class="cs-line"><b>Доспехи:</b> ${esc(c.armor)}</div>`;
+  html += `<div class="cs-line"><b>Оружие:</b> ${esc(c.weapons)}</div>`;
+  html += `<div class="cs-line"><b>Инструменты:</b> ${esc(c.tools)}</div>`;
   html += `<div class="cs-line"><b>Спасброски:</b> ${c.saves.map(a => ABIL_NAMES[a]).join(', ')}</div>`;
   html += `<div class="cs-line"><b>Языки:</b> Общий, Хрячный</div>`;
   html += '</div></div>';
 
-  html += '</div>'; // end right col
-  html += '</div>'; // end body
-
+  // REST BUTTONS
   html += `<div class="cs-actions">
     <button onclick="longRest()">🌙 Долгий отдых</button>
     <button onclick="shortRest()">☕ Короткий отдых</button>
   </div>`;
 
+  // MAIN ACTIONS
   html += `<div class="cs-actions">
     <button class="primary" onclick="printChar()">🖨 PDF</button>
     <button onclick="copyShareLink()">🔗 Ссылка</button>
@@ -593,12 +703,10 @@ function buildPrintHTML(char, state) {
   const name = (document.getElementById('charName').value.trim()) || 'Хряк';
   const S = state;
   const fmt = fmtMod;
-
   const wrapStyle = 'border:1px solid #555; padding:4px 8px; margin-bottom:6px;';
   const titleStyle = 'font-weight:bold; font-size:10pt; border-bottom:1px solid #999; padding-bottom:2px; margin-bottom:4px;';
 
   let h = `<div style="font-family: Georgia, 'Times New Roman', serif; color:#000; max-width:190mm; margin:0 auto; font-size:9.5pt; line-height:1.35;">`;
-
   h += `<div style="border:2px solid #000; padding:8px 12px; text-align:center; margin-bottom:8px;">
     <div style="font-size:20pt; font-weight:bold; line-height:1.1;">${escapeHtml(name)}</div>
     <div style="font-size:10pt; margin-top:3px;">Хряк · ${c.name} · 1 уровень · Нейтральный</div>
@@ -610,106 +718,78 @@ function buildPrintHTML(char, state) {
     h += `<div style="border:1px solid #555; padding:4px; text-align:center;">
       <div style="font-size:7.5pt; font-weight:bold;">${ABIL_SHORT[a]}</div>
       <div style="font-size:14pt; font-weight:bold; line-height:1;">${s.total}</div>
-      <div style="font-size:9.5pt;">${fmt(s.mod)}</div>
-    </div>`;
+      <div style="font-size:9.5pt;">${fmt(s.mod)}</div></div>`;
   });
   h += `</div>`;
 
   h += `<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin-bottom:8px;">`;
   h += `<div style="border:1.5px solid #b00; padding:4px; text-align:center;">
     <div style="font-size:7.5pt; font-weight:bold;">ХИТЫ</div>
-    <div style="font-size:14pt; font-weight:bold; color:#b00; line-height:1;">${S.hp} / ${S.maxHp}</div>
-    ${S.tempHp > 0 ? `<div style="font-size:8pt; color:#0044aa;">+${S.tempHp} врем.</div>` : ''}
-  </div>`;
+    <div style="font-size:14pt; font-weight:bold; color:#b00; line-height:1;">${S.hp} / ${S.maxHp}</div></div>`;
   h += `<div style="border:1.5px solid #0044aa; padding:4px; text-align:center;">
     <div style="font-size:7.5pt; font-weight:bold;">КД</div>
-    <div style="font-size:14pt; font-weight:bold; color:#0044aa; line-height:1;">${char.ac}</div>
-  </div>`;
+    <div style="font-size:14pt; font-weight:bold; color:#0044aa; line-height:1;">${char.ac}</div></div>`;
   h += `<div style="border:1px solid #555; padding:4px; text-align:center;">
     <div style="font-size:7.5pt; font-weight:bold;">ИНИЦ.</div>
-    <div style="font-size:14pt; font-weight:bold; line-height:1;">${fmt(char.initMod)}</div>
-  </div>`;
+    <div style="font-size:14pt; font-weight:bold; line-height:1;">${fmt(char.initMod)}</div></div>`;
   h += `<div style="border:1px solid #555; padding:4px; text-align:center;">
     <div style="font-size:7.5pt; font-weight:bold;">СКОРОСТЬ</div>
-    <div style="font-size:14pt; font-weight:bold; line-height:1;">30</div>
-  </div>`;
+    <div style="font-size:14pt; font-weight:bold; line-height:1;">30</div></div>`;
   h += `</div>`;
 
-  h += `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">`;
-
-  h += `<div>`;
-
+  h += `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;"><div>`;
   h += `<div style="${wrapStyle}"><div style="${titleStyle}">Спасброски</div>`;
   ['str','dex','con','int','wis','cha'].forEach(a => {
     const sv = char.saves[a];
-    h += `<div style="display:flex; justify-content:space-between; font-size:9pt; padding:0;">
-      <span>${sv.prof ? '● ' : '○ '}${ABIL_NAMES[a]}</span><b>${fmt(sv.mod)}</b></div>`;
+    h += `<div style="display:flex; justify-content:space-between; font-size:9pt;"><span>${sv.prof ? '● ' : '○ '}${ABIL_NAMES[a]}</span><b>${fmt(sv.mod)}</b></div>`;
   });
   h += `</div>`;
-
   h += `<div style="${wrapStyle}"><div style="${titleStyle}">Навыки</div>`;
   char.skills.forEach(sk => {
-    const mark = sk.prof ? '● ' : '○ ';
-    const exp = sk.expert ? '●●' : '';
-    h += `<div style="display:flex; justify-content:space-between; font-size:8.5pt; padding:0; line-height:1.25;">
-      <span>${mark}${sk.name} <small style="color:#444">(${ABIL_SHORT[sk.abil]})</small>${exp ? ' <b style="color:#2a7a2a">'+exp+'</b>' : ''}</span>
-      <b>${fmt(sk.mod)}</b></div>`;
+    h += `<div style="display:flex; justify-content:space-between; font-size:8.5pt; line-height:1.25;">
+      <span>${sk.prof ? '● ' : '○ '}${sk.name} <small style="color:#444">(${ABIL_SHORT[sk.abil]})</small>${sk.expert ? ' ●●' : ''}</span><b>${fmt(sk.mod)}</b></div>`;
   });
   h += `</div>`;
-
   h += `<div style="${wrapStyle}"><div style="${titleStyle}">Инвентарь</div>`;
   if (!S.inventory.length) h += `<div style="font-style:italic; color:#444; font-size:9pt;">Пусто</div>`;
-  else S.inventory.forEach(it => {
-    h += `<div style="font-size:9pt;">• ${escapeHtml(it.name)}${it.qty > 1 ? ' ×' + it.qty : ''}</div>`;
-  });
-  h += `</div>`;
-
-  h += `</div>`; // end left
-
-  h += `<div>`;
+  else S.inventory.forEach(it => { h += `<div style="font-size:9pt;">• ${escapeHtml(it.name)}${it.qty > 1 ? ' ×' + it.qty : ''}</div>`; });
+  h += `</div></div><div>`;
 
   h += `<div style="${wrapStyle}"><div style="${titleStyle}">Атаки</div>`;
-  h += `<div style="font-size:9pt;"><b>${c.weapon}:</b> ${fmt(char.weaponBonus)} к атаке, ${char.weaponFull} ${c.weaponType}</div>`;
-  h += `</div>`;
+  h += `<div style="font-size:9pt;"><b>${c.weapon}:</b> ${fmt(char.weaponBonus)} к атаке, ${char.weaponFull} ${c.weaponType}</div></div>`;
 
   if (S.resources.length) {
     h += `<div style="${wrapStyle}"><div style="${titleStyle}">Ресурсы</div>`;
     S.resources.forEach(r => {
       const dots = '●'.repeat(r.total - r.used) + '○'.repeat(r.used);
-      h += `<div style="font-size:9pt;">${r.name}: ${dots} <small style="color:#444">(${r.reset==='short'?'кор.':'долг.'})</small></div>`;
+      h += `<div style="font-size:9pt;">${r.name}: ${dots}</div>`;
     });
     h += `</div>`;
   }
-
   if (S.slots.length) {
-    h += `<div style="${wrapStyle}"><div style="${titleStyle}">Ячейки заклинаний</div>`;
+    h += `<div style="${wrapStyle}"><div style="${titleStyle}">Ячейки</div>`;
     S.slots.forEach(s => {
       const dots = '●'.repeat(s.total - s.used) + '○'.repeat(s.used);
-      h += `<div style="font-size:9pt;">Круг ${s.level}: ${dots} <small style="color:#444">(${s.reset==='short'?'кор.':'долг.'})</small></div>`;
+      h += `<div style="font-size:9pt;">Круг ${s.level}: ${dots}</div>`;
     });
     h += `</div>`;
   }
 
   h += `<div style="${wrapStyle}"><div style="${titleStyle}">Кошелёк</div>
-    <div style="font-size:10pt;">🪙 <b>${S.wallet.gold}</b> зол. · ⚪ <b>${S.wallet.silver}</b> сер. · 🟤 <b>${S.wallet.copper}</b> мед.</div>
-  </div>`;
+    <div style="font-size:10pt;">🪙 <b>${S.wallet.gold}</b> · ⚪ <b>${S.wallet.silver}</b> · 🟤 <b>${S.wallet.copper}</b></div></div>`;
 
   h += `<div style="${wrapStyle}"><div style="${titleStyle}">Ключевые умения</div>`;
   h += `<div style="font-size:8.5pt; color:#444; margin-bottom:2px;"><b style="color:#8a5a1a">Железное брюхо:</b> преим. на спас. от ядов/болезней.</div>`;
-  h += `<div style="font-size:8.5pt; color:#444; margin-bottom:2px;"><b style="color:#8a5a1a">Хрячье упрямство:</b> при 0 HP — реакцией встаёшь на колено, 1 действие, затем падаешь. 1/долг.</div>`;
+  h += `<div style="font-size:8.5pt; color:#444; margin-bottom:2px;"><b style="color:#8a5a1a">Хрячье упрямство:</b> при 0 HP — 1 действие, затем падаешь. 1/долг.</div>`;
   h += `<div style="font-size:8.5pt; color:#444; margin-bottom:2px;"><b style="color:#8a5a1a">Норьё:</b> копаешь мягкий грунт 5 фт/ход.</div>`;
   c.features.forEach(f => {
     h += `<div style="font-size:8.5pt; color:#444; margin-bottom:2px;"><b style="color:#8a5a1a">${f.name}:</b> ${f.desc}</div>`;
   });
-  h += `</div>`;
-
-  h += `</div>`; // end right
-  h += `</div>`; // end body
+  h += `</div></div></div>`;
 
   h += `<div style="margin-top:8px; padding-top:6px; border-top:1px solid #ccc; font-size:7.5pt; color:#666; text-align:center;">
     Свинская мафия · ${c.name} · ${name} · ${new Date().toLocaleDateString('ru-RU')}
-  </div>`;
-  h += `</div>`;
+  </div></div>`;
   return h;
 }
 
@@ -734,51 +814,36 @@ function formatCharAsText() {
   lines.push('— ХАРАКТЕРИСТИКИ —');
   ['str','dex','con','int','wis','cha'].forEach(a => {
     const s = char.scores[a];
-    const bonus = s.bonus > 0 ? ` [${s.base}+${s.bonus}]` : '';
-    lines.push(`${ABIL_NAMES[a]}: ${s.total} (${fmtMod(s.mod)})${bonus}`);
+    lines.push(`${ABIL_NAMES[a]}: ${s.total} (${fmtMod(s.mod)})`);
   });
   lines.push('');
   lines.push('— БОЙ —');
   lines.push(`HP: ${S.hp}/${S.maxHp}`);
-  if (S.tempHp > 0) lines.push(`Врем. HP: +${S.tempHp}`);
-  lines.push(`AC: ${char.ac} (${c.acNote})`);
+  lines.push(`AC: ${char.ac}`);
   lines.push(`Инициатива: ${fmtMod(char.initMod)}`);
-  lines.push(`Проф. бонус: +${char.profBonus}`);
   lines.push(`Пассивное Восприятие: ${char.passivePerception}`);
   lines.push('');
   lines.push('— АТАКА —');
-  lines.push(`${c.weapon}: ${fmtMod(char.weaponBonus)}, ${char.weaponFull} ${c.weaponType}`);
+  lines.push(`${c.weapon}: ${fmtMod(char.weaponBonus)}, ${char.weaponFull}`);
   lines.push('');
   if (S.slots.length) {
     lines.push('— ЯЧЕЙКИ —');
-    S.slots.forEach(s => {
-      const dots = '●'.repeat(s.total - s.used) + '○'.repeat(s.used);
-      lines.push(`Круг ${s.level}: ${dots}`);
-    });
+    S.slots.forEach(s => lines.push(`Круг ${s.level}: ${'●'.repeat(s.total - s.used)}${'○'.repeat(s.used)}`));
     lines.push('');
   }
   if (S.resources.length) {
     lines.push('— РЕСУРСЫ —');
-    S.resources.forEach(r => {
-      const dots = '●'.repeat(r.total - r.used) + '○'.repeat(r.used);
-      lines.push(`${r.name}: ${dots}`);
-    });
+    S.resources.forEach(r => lines.push(`${r.name}: ${'●'.repeat(r.total - r.used)}${'○'.repeat(r.used)}`));
     lines.push('');
   }
   lines.push('— ИНВЕНТАРЬ —');
   S.inventory.forEach(it => lines.push(`• ${it.name}${it.qty > 1 ? ' ×' + it.qty : ''}`));
   lines.push('');
-  lines.push(`— КОШЕЛЁК —`);
-  lines.push(`🪙 ${S.wallet.gold} зол. · ⚪ ${S.wallet.silver} сер. · 🟤 ${S.wallet.copper} мед.`);
+  lines.push('— КОШЕЛЁК —');
+  lines.push(`🪙 ${S.wallet.gold} · ⚪ ${S.wallet.silver} · 🟤 ${S.wallet.copper}`);
   return lines.join('\n');
 }
 
-async function shareChar() {
-  if (!currentChar) return;
-  const text = formatCharAsText();
-  if (navigator.share) { try { await navigator.share({ title: 'Хряк — персонаж', text }); } catch(e) {} }
-  else copyText(text);
-}
 async function copyChar() {
   if (!currentChar) { toast('Сначала выбери класс'); return; }
   copyText(formatCharAsText());
@@ -796,15 +861,16 @@ function fallbackCopy(text) {
   document.body.removeChild(ta);
 }
 function toast(msg) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
   const t = document.createElement('div');
+  t.className = 'toast';
   t.textContent = msg;
-  t.style.cssText = 'position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--accent);color:#17130e;padding:10px 18px;border-radius:10px;font-weight:700;font-size:14px;z-index:500;font-family:inherit;box-shadow:0 4px 20px rgba(0,0,0,0.4);max-width:90vw;text-align:center;';
   document.body.appendChild(t);
-  setTimeout(() => { t.style.transition = 'opacity 0.3s'; t.style.opacity = '0'; }, 1600);
-  setTimeout(() => t.remove(), 2000);
+  setTimeout(() => { t.style.transition = 'opacity 0.3s'; t.style.opacity = '0'; }, 1800);
+  setTimeout(() => t.remove(), 2200);
 }
 
-// ===== SHARE LINK =====
+// ===== SHARE LINK (GitHub Pages friendly) =====
 function encodeState(obj) {
   const json = JSON.stringify(obj);
   return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -817,8 +883,25 @@ function decodeState(str) {
   } catch(e) { return null; }
 }
 function getShareBase() {
-  if (location.protocol === 'file:') return location.href.split('#')[0];
-  return location.origin + '/index.html';
+  // Fallback для file://
+  if (location.protocol === 'file:') {
+    return location.href.split('#')[0].replace(/gm\.html.*$/, 'index.html');
+  }
+  const url = new URL(location.href);
+  url.hash = '';
+  url.search = '';
+  // pathname: /repo/index.html | /repo/ | /repo | /repo/gm.html ...
+  const parts = url.pathname.split('/');
+  const last = parts[parts.length - 1];
+  if (!last || !last.includes('.')) {
+    // это папка, надо добавить index.html
+    parts.push('index.html');
+  } else {
+    // заменить имя файла (gm.html → index.html)
+    parts[parts.length - 1] = 'index.html';
+  }
+  url.pathname = parts.join('/');
+  return url.toString();
 }
 function buildShareLink() {
   if (!currentClass || !currentSheetState) { toast('Сначала выбери класс'); return ''; }
